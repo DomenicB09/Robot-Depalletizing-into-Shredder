@@ -30,8 +30,16 @@ CONTACT_MM = 0.5     # darunter: Kollision
 TIGHT_MM = 3.0       # darunter: knapp (Warnung)
 
 
+def rot_z(yaw):
+    c, s = math.cos(yaw), math.sin(yaw)
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]])
+
+
 def box_obj(box):
-    return fcl.CollisionObject(fcl.Box(*box.size), fcl.Transform(np.eye(3), np.array(box.center, float)))
+    return fcl.CollisionObject(fcl.Box(*box.size), fcl.Transform(rot_z(box.yaw), np.array(box.center, float)))
+
+
+ALIGN_MAX_DEG = 2.0   # Backen max. so schief zur Wuerfelkante / Greifer max. so schief zur Senkrechten
 
 
 class Replay:
@@ -44,6 +52,19 @@ class Replay:
         self.on_pallet = set(self.cubes)
         self.held = None          # (name, R_rel, t_rel) relativ zu link6
         self.b6 = self.c.bid['link6']
+        import mujoco
+        self.j7 = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_JOINT, 'joint7')
+        self.grasps = []
+
+    def grasp_alignment(self, cube):
+        """Am Greifpunkt messen: Neigung des Greifers zur Senkrechten und Winkel der Backenachse
+        zur naechsten Wuerfelkanten-Normalen (unabhaengig von der Planungsrechnung)."""
+        R6, _ = self.link6()
+        tilt = math.degrees(math.acos(max(-1.0, min(1.0, -R6[2, 2]))))
+        ax = np.array(self.d.xaxis[self.j7])
+        a = math.degrees(math.atan2(ax[1], ax[0]) - self.cubes[cube].yaw)
+        edge = abs((a + 45) % 90 - 45)
+        return round(tilt, 2), round(edge, 2)
 
     def link6(self):
         return np.array(self.d.xmat[self.b6]).reshape(3, 3), np.array(self.d.xpos[self.b6])
@@ -105,6 +126,11 @@ class Replay:
                     worst = res
                 if frame_cb:
                     frame_cb(self, label, res)
+            if cube and label.endswith(': absenken'):
+                tilt, edge = self.grasp_alignment(cube)
+                ok = tilt <= ALIGN_MAX_DEG and edge <= ALIGN_MAX_DEG
+                self.grasps.append({'cube': cube, 'neigung_grad': tilt, 'backen_zu_kante_grad': edge,
+                                    'ergebnis': 'OK' if ok else 'SCHIEF'})
             rows.append({'segment': label, 'min_abstand_mm': round(worst[0], 1), 'paar': worst[1],
                          'ergebnis': 'KOLLISION' if worst[0] <= CONTACT_MM else ('KNAPP' if worst[0] < TIGHT_MM else 'OK')})
             if cube and (': zum Eimer' in label or ': ab Ausgangspose' in label) and self.held:
@@ -126,7 +152,8 @@ def scene_xml(world):
         geoms.append(f'<geom type="box" size="{b.size[0]/2} {b.size[1]/2} {b.size[2]/2}" '
                      f'pos="{b.center[0]} {b.center[1]} {b.center[2]}" rgba="{rgba}" contype="0" conaffinity="0"/>')
     for b in world.cubes:
-        geoms.append(f'<body name="{b.name}" mocap="true" pos="{b.center[0]} {b.center[1]} {b.center[2]}">'
+        geoms.append(f'<body name="{b.name}" mocap="true" pos="{b.center[0]} {b.center[1]} {b.center[2]}" '
+                     f'euler="0 0 {b.yaw}">'
                      f'<geom type="box" size="{b.size[0]/2} {b.size[1]/2} {b.size[2]/2}" rgba="0.9 0.3 0.2 1" '
                      f'contype="0" conaffinity="0"/></body>')
     return f'''<mujoco model="ziel1">
@@ -144,7 +171,7 @@ def scene_xml(world):
 </mujoco>'''
 
 
-def render_video(report, out_path, every=2, size=(800, 608)):
+def render_video(report, out_path, every=2, size=(800, 608), replay=None):
     import mujoco
     from PIL import Image, ImageDraw, ImageFont
     import imageio.v2 as iio
@@ -187,7 +214,7 @@ def render_video(report, out_path, every=2, size=(800, 608)):
         dr.text((size[0] - dr.textlength(txt, font=font) - 12, 9), txt, font=font, fill=(255, 255, 255))
         writer.append_data(np.asarray(im))
 
-    rows = Replay(report).run(report, frame_cb=cb, every=every)
+    rows = (replay or Replay(report)).run(report, frame_cb=cb, every=every)
     writer.close()
     xml.unlink()
     return rows
@@ -200,7 +227,8 @@ def main():
     ap.add_argument('--every', type=int, default=1, help='nur jeden n-ten Bahnpunkt pruefen')
     a = ap.parse_args()
     report = json.loads(Path(a.report).read_text(encoding='utf-8'))
-    rows = render_video(report, a.video, every=max(a.every, 2)) if a.video else Replay(report).run(report, every=a.every)
+    rep = Replay(report)
+    rows = render_video(report, a.video, every=max(a.every, 2), replay=rep) if a.video else rep.run(report, every=a.every)
     worst = min(rows, key=lambda r: r['min_abstand_mm'])
     for r in rows:
         print(f"{r['ergebnis']:<10} {r['segment']:<34} {r['min_abstand_mm']:7.1f} mm  {r['paar']}")
@@ -209,7 +237,13 @@ def main():
     print()
     print(f"{len(rows)} Bahnen, {n_bad} mit Kollision, {n_tight} knapp (< {TIGHT_MM:.0f} mm). "
           f"Engste Stelle: {worst['min_abstand_mm']} mm ({worst['paar']}, {worst['segment']})")
-    return 1 if n_bad else 0
+    print('\nGreifausrichtung (gemessen am Greifpunkt):')
+    for g in rep.grasps:
+        print(f"{g['ergebnis']:<10} {g['cube']}: Greifer {g['neigung_grad']:.2f} Grad zur Senkrechten, "
+              f"Backen {g['backen_zu_kante_grad']:.2f} Grad zur Wuerfelkante")
+    n_skew = sum(g['ergebnis'] != 'OK' for g in rep.grasps)
+    print(f"{len(rep.grasps)} Griffe, {n_skew} schief (> {ALIGN_MAX_DEG} Grad)")
+    return 1 if n_bad or n_skew else 0
 
 
 if __name__ == '__main__':

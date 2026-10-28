@@ -11,6 +11,7 @@ class Box:
     name: str
     size: tuple      # (x, y, z) Kantenlaengen
     center: tuple    # (x, y, z) Mittelpunkt
+    yaw: float = 0.0  # Drehung um die Hochachse [rad]
 
 
 @dataclass
@@ -44,7 +45,8 @@ def build(cfg):
     c = cfg['cubes']
     s = c['size']
     z = p['size'][2] + s / 2
-    cubes = [Box(f'cube_{i:02d}', (s, s, s), (x, y, z))
+    yaw = math.radians(c.get('yaw_deg', 0.0))
+    cubes = [Box(f'cube_{i:02d}', (s, s, s), (x, y, z), yaw)
              for i, (x, y) in enumerate((x, y) for x in c['rows_x'] for y in c['cols_y'])]
     return Scene(cfg, obstacles, cubes, (cx, cy, h))
 
@@ -78,7 +80,8 @@ def _mat_to_quat(m):
 
 def gripper_axes(psi, pitch_deg):
     """Achsen von link6 (Spalten x, y, z): Greifer zeigt in Richtung psi und ist um pitch nach unten
-    geneigt (90 = senkrecht nach unten, 0 = waagerecht). x-Achse waagerecht quer -> Gelenk 6 nahe 0."""
+    geneigt (90 = senkrecht nach unten, 0 = waagerecht). x-Achse waagerecht quer.
+    Die Backen schliessen entlang der y-Achse von link6; bei pitch 90 liegt sie in Richtung psi (+180)."""
     p = math.radians(pitch_deg)
     z = (math.cos(p) * math.cos(psi), math.cos(p) * math.sin(psi), -math.sin(p))
     x = (math.sin(psi), -math.cos(psi), 0.0)
@@ -99,6 +102,22 @@ def link6_pose_for_tcp(tcp_xyz, psi, pitch_deg, tcp_offset):
     return pos, gripper_quat(psi, pitch_deg)
 
 
+def finger_angle(cube, prefer):
+    """Richtung (rad), entlang der die Backen schliessen: senkrecht zu einer Wuerfelkante
+    (cube.yaw + k * 90 Grad), davon die Lage naechst an prefer (wenig Drehung an Gelenk 6)."""
+    best = None
+    for k in range(4):
+        a = cube.yaw + k * math.pi / 2
+        diff = abs((a - prefer + math.pi / 2) % math.pi - math.pi / 2)   # Backen sind 180-Grad-symmetrisch
+        if best is None or diff < best[0] - 1e-9:
+            best = (diff, a)
+    return best[1]
+
+
+def finger_axis_world(psi, pitch_deg=90):
+    return gripper_axes(psi, pitch_deg)[1]
+
+
 DROP_PITCHES = (90, 75, 60, 45, 30, 15, 0)   # steilste erreichbare Neigung ueber dem Eimer wird gewaehlt
 
 
@@ -108,7 +127,8 @@ def plan_cube(scene, cube):
     g, mo = scene.cfg['gripper'], scene.cfg['motion']
     x, y, z = cube.center
     z += g.get('grasp_above_center', 0.0)
-    psi = math.atan2(y, x)
+    # Senkrecht von oben: Drehung um die Hochachse frei waehlbar -> Backen an den Wuerfelkanten ausrichten
+    psi = finger_angle(cube, prefer=math.atan2(y, x))
     t = g['tcp_offset']
     grasp = link6_pose_for_tcp((x, y, z), psi, 90, t)
     pre = link6_pose_for_tcp((x, y, z + mo['approach_height']), psi, 90, t)
@@ -119,4 +139,4 @@ def plan_cube(scene, cube):
     drops = [link6_pose_for_tcp((bx, by, dz), bpsi, p, t) for p in DROP_PITCHES]
     close = max(0.0, cube.size[1] / 2 - g['grasp_margin'])
     return {'pre': pre, 'grasp': grasp, 'lift': lift, 'drops': drops, 'drop_pitches': DROP_PITCHES,
-            'gripper_close': close}
+            'gripper_close': close, 'finger_angle': psi}

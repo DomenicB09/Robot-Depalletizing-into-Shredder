@@ -90,9 +90,10 @@ def run(node, cfg, n_cubes=None, check_every=2, log=print):
     segment(mi.move_joints, home, 'Ausgangspose')
     for i, cube in enumerate(cubes, 1):
         t0 = time.monotonic()
-        res = {'cube': cube.name, 'position': cube.center, 'ok': False}
+        res = {'cube': cube.name, 'position': cube.center, 'yaw_deg': math.degrees(cube.yaw), 'ok': False}
         try:
             wp = sc.plan_cube(world, cube)
+            res['finger_angle_deg'] = round(math.degrees(wp['finger_angle']), 1)
             pre_j = mi.ik(*wp['pre'], seeds=seeds_for(cfg, wp['pre'][0]))
             segment(move_robust, mi, cfg, pre_j, f'{cube.name}: anfahren')
             mi.gripper(g['open'], f'{cube.name}: oeffnen')
@@ -101,7 +102,7 @@ def run(node, cfg, n_cubes=None, check_every=2, log=print):
             mi.gripper(wp['gripper_close'], f'{cube.name}: greifen')
             # Im Greifer 2 mm ueber der Auflage modellieren: sonst zaehlt das Aufliegen auf der
             # Palette im ersten Punkt des Anhebens als Kontakt.
-            held = sc.Box(cube.name, cube.size, (cube.center[0], cube.center[1], cube.center[2] + 0.002))  # Lage unveraendert
+            held = sc.Box(cube.name, cube.size, (cube.center[0], cube.center[1], cube.center[2] + 0.002), cube.yaw)
             mi.attach(held)
             segment(mi.move_cartesian, *wp['lift'], f'{cube.name}: anheben')
             k, drop_j = ik_first(mi, cfg, wp['drops'], f'{cube.name}: Abwurf')

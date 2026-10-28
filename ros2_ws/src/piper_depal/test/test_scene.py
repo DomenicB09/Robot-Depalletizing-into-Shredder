@@ -72,3 +72,26 @@ def test_quaternion_is_unit():
         for pitch in sc.DROP_PITCHES:
             q = sc.gripper_quat(psi, pitch)
             assert math.isclose(sum(v * v for v in q), 1.0, rel_tol=1e-9)
+
+
+def _edge_error_deg(axis, cube_yaw):
+    """Winkel zwischen Backenachse und naechster Wuerfelkanten-Normalen (0 = parallel greifen)."""
+    a = math.atan2(axis[1], axis[0]) - cube_yaw
+    return abs((math.degrees(a) + 45) % 90 - 45)
+
+
+@pytest.mark.parametrize('yaw_deg', [0, 17, 30, 45, -60])
+def test_fingers_close_square_to_cube_faces(yaw_deg):
+    """Fehler vom 28.10.: Greifer war radial ausgerichtet und haette die Wuerfel schraeg gegriffen."""
+    cfg = sc.load_config(CFG)
+    cfg['cubes']['yaw_deg'] = yaw_deg
+    w = sc.build(cfg)
+    for c in w.cubes:
+        wp = sc.plan_cube(w, c)
+        axis = sc.finger_axis_world(wp['finger_angle'], 90)
+        assert abs(axis[2]) < 1e-9, 'Backenachse muss waagerecht liegen'
+        assert _edge_error_deg(axis, c.yaw) < 1e-6, c.name
+        # kleinste Drehung: hoechstens 45 Grad von der radialen Richtung entfernt
+        radial = math.atan2(c.center[1], c.center[0])
+        d = abs((wp['finger_angle'] - radial + math.pi / 2) % math.pi - math.pi / 2)
+        assert d <= math.pi / 4 + 1e-9

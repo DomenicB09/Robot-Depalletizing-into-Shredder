@@ -1,8 +1,9 @@
 # Ziel 1 – Fester Ablauf (Simulation)
 
 **Abnahmekriterium laut Roadmap:** 10 Objekte nacheinander ohne Kollision und ohne Eingreifen entsorgt.
-**Ergebnis Simulation (28.10.2026):** erfüllt – 10/10 Würfel, 0 Kollisionen, in 3 Läufen hintereinander,
-je ca. 2 Minuten (ca. 11–12 s pro Würfel bei 30 % Geschwindigkeit). Am echten Arm noch offen.
+**Ergebnis Simulation (28.10.2026, nach Korrektur der Greiferausrichtung):** erfüllt – 10/10 Würfel,
+0 Kollisionen, alle Griffe senkrecht und mit Backen parallel zu den Würfelflächen (< 2°), in 3 Läufen
+hintereinander, je ca. 2 Minuten (ca. 12–13 s pro Würfel bei 30 % Geschwindigkeit). Am echten Arm noch offen.
 
 ## Aufbau
 
@@ -22,7 +23,10 @@ je ca. 2 Minuten (ca. 11–12 s pro Würfel bei 30 % Geschwindigkeit). Am echten
    MuJoCo-Modell mit den exakten 3D-Netzen nachgespielt. Dieses Modell wurde vorher am echten Arm
    validiert (Anschlag Gelenk 5 vom 27.10. auf ca. 2° genau vorhergesagt).
 
-Ergebnis Nachprüfung: 42 Bahnen, keine Kollision, engste Stelle ca. 10 mm (Greiferbacke ↔ Behälterwand beim Anfahren).
+Die Nachprüfung misst außerdem an jedem Greifpunkt die Neigung des Greifers zur Senkrechten und den
+Winkel der Backen zu den Würfelflächen (Grenze 2°).
+
+Ergebnis Nachprüfung: 43 Bahnen, keine Kollision, engste Stelle ca. 10 mm; 10 Griffe, Neigung 0,0°, Backen 0,0° zur Würfelfläche.
 
 ## Erkenntnisse (wichtig für den realen Aufbau und das Paper)
 
@@ -33,6 +37,7 @@ Ergebnis Nachprüfung: 42 Bahnen, keine Kollision, engste Stelle ca. 10 mm (Grei
 | Offene Backen (70 mm) streifen Nachbarwürfel bei 6 cm Reihenabstand. | Reihenabstand 8 cm, Öffnung 60 mm |
 | Die unabhängige Nachprüfung fand Kontakt der Fingerspitzen mit der Palette, den MoveIt (vereinfachte Kollisionskörper) nicht sah. | Greifhöhe 12 mm über Würfelmitte → jetzt ≥ 11 mm Abstand |
 | Greiferbacke kam der Behälterwand auf 2–4 mm nahe. | Behälterwände in der Planung um 1 cm aufgedickt → jetzt ≥ 9,5 mm |
+| Greifer war radial zum Arm ausgerichtet, nicht zu den Würfelkanten: Backen bis 35° schräg (im Video entdeckt, 28.10.). Die Kollisionsprüfung hatte das nicht erfasst, weil dabei nichts kollidiert. | Backen schließen jetzt senkrecht zu einer Würfelfläche (von 4 Lagen die mit der kleinsten Drehung an Gelenk 6); neue Prüfung der Greifausrichtung in Test und Nachprüfung; Würfel dürfen per `yaw_deg` gedreht liegen |
 | OMPL ist zufallsbasiert; selten verwirft MoveIt eine Bahn (Würfel streift Behälterrand). | Neu planen, notfalls Umweg über Ausgangspose |
 
 ## Ausführen

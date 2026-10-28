@@ -45,7 +45,8 @@ def box_object(box, operation=CollisionObject.ADD):
     if operation == CollisionObject.ADD:
         prim = SolidPrimitive(type=SolidPrimitive.BOX, dimensions=list(box.size))
         co.primitives = [prim]
-        co.primitive_poses = [_pose(box.center, (0.0, 0.0, 0.0, 1.0))]
+        yaw = getattr(box, 'yaw', 0.0)
+        co.primitive_poses = [_pose(box.center, (0.0, 0.0, math.sin(yaw / 2), math.cos(yaw / 2)))]
     return co
 
 
