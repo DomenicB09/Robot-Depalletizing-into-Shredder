@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+# ROS 2 Build
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+# per Skript geholt (tools/fetch_agilex.sh, simulation/setup_models.py)
+ros2_ws/src/agilex/
+simulation/ext/
+# Laufergebnisse (Videos/Protokolle bei Bedarf gezielt einchecken)
+results/
+hardware/*_report.json
+hardware/reports-history/

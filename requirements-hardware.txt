@@ -1,0 +1,6 @@
+# Ansteuerung des echten Arms ueber candleLight-USB-CAN (Windows, ohne ROS)
+piper_sdk==0.6.2
+gs_usb
+libusb-package
+pyusb
+pytest

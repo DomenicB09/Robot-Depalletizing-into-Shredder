@@ -1,0 +1,40 @@
+# Ziel 1: feste Positionen. Alle Masse in Metern, Koordinaten im Roboter-Fusskoordinatensystem
+# (base_link): x nach vorne, y nach links, z nach oben, Ursprung = Unterseite des Roboterfusses.
+# PLATZHALTER: Werte an den realen Aufbau anpassen (Massband reicht fuer Ziel 1).
+
+board:            # Holzbrett, auf dem der Arm steht (Oberkante = z 0)
+  size: [0.60, 0.45, 0.018]
+  center_xy: [0.15, 0.0]
+
+pallet:           # Palette (vereinfacht als Quader)
+  size: [0.16, 0.30, 0.04]
+  center_xy: [0.24, 0.03]
+
+bin:              # Muelleimer / Schredder-Ersatz, oben offen
+  inner_size: [0.18, 0.18]
+  height: 0.20
+  wall: 0.006
+  center_xy: [0.18, -0.27]
+
+cubes:            # Objekte auf der Palette
+  size: 0.04
+  rows_x: [0.20, 0.28]                         # zwei Reihen (8 cm Abstand: Platz fuer die offenen Backen)
+  cols_y: [-0.08, -0.025, 0.03, 0.085, 0.14]   # fuenf Spalten -> 10 Wuerfel
+  # Greifen senkrecht von oben gelingt nur bis ca. 0,33 m Abstand zur Armachse (Gelenk 5 +-70 Grad)
+
+gripper:
+  tcp_offset: 0.12      # Abstand link6 -> Mitte der Greiferbacken (aus Robotermodell)
+  open: 0.03            # joint7 [m] je Backe: 60 mm Oeffnung (max. 0.035 = 70 mm; weiter oeffnen streift Nachbarwuerfel)
+  grasp_margin: 0.002   # je Backe weiter schliessen als halbe Wuerfelbreite
+  grasp_above_center: 0.012   # oberhalb der Wuerfelmitte greifen: Fingerspitzen bleiben ~1,5 cm ueber der Palette
+
+motion:
+  approach_height: 0.04     # Anfahrhoehe ueber der Greifposition (senkrecht von oben max. ca. 5 cm, Gelenk 5 +-70 Grad)
+  lift_height: 0.045
+  drop_clearance: 0.06      # Abstand Wuerfelunterkante ueber Eimerrand beim Loslassen
+  bin_padding: 0.01         # Eimerwaende fuer die Planung um 1 cm aufgedickt (Sicherheitsabstand)
+  velocity_scaling: 0.3
+  acceleration_scaling: 0.3
+  planning_time: 5.0
+  planning_attempts: 3
+  home_joints_deg: [0, 30, -60, 0, 0, 0]   # aufgerichtete Ausgangspose (siehe Motortest)
