@@ -54,3 +54,22 @@ python simulation/ziel1_replay.py results/<lauf>/ziel1_report.json --video ziel1
 1. Realen Aufbau vermessen und `ziel1_scene.yaml` anpassen, Simulation erneut laufen lassen.
 2. CAN-Bus stabil (0 Fehlerframes), AgileX-Treiber unter Linux in Betrieb nehmen (`docs/SETUP_ROS2.md`).
 3. Gleiches Programm gegen den echten Treiber statt `mock_components`, zuerst mit 10 % Geschwindigkeit und 1 Würfel.
+
+## Realen Aufbau an die Simulation anpassen
+
+| Teil | Maß in der Simulation | Hinweis |
+|---|---|---|
+| Würfel | 4 × 4 × 4 cm, 10 Stück | z. B. Holzwürfel 4 cm; Greifer öffnet 60 mm → ±1 cm Spiel beim Positionieren |
+| Palette | 16 × 30 cm, 4 cm hoch | Brett/MDF-Block; Höhe auf ±5 mm einhalten (Fingerspitzen haben ca. 11 mm Luft) |
+| Behälter | innen 18 × 18 cm, 20 cm hoch, oben offen, Wand ca. 6 mm | z. B. Karton; steht in der Simulation auf Höhe der Brettoberkante |
+| Würfelraster | Reihen 8 cm, Spalten 5,5 cm Mittenabstand | ergibt sich aus der Schablone |
+
+Positionierung über die 1:1-Schablone (`docs/schablone_ziel1_1zu1.pdf` für Plotter/Copyshop,
+`docs/schablone_ziel1_A4.pdf` zum Kleben aus A4-Seiten), erzeugt mit `python tools/make_template.py`:
+
+1. Arm in Nullstellung. Kreuz der Schablone unter die Achse von Gelenk 1 (Mitte des runden Drehtellers),
+   roten Pfeil in Richtung des Greifers ausrichten, Schablone festkleben.
+2. Palette, Würfel und Behälter auf ihre Umrisse stellen.
+3. Prüfbalken nachmessen (10,0 cm), sonst wurde skaliert gedruckt.
+
+Ändert ihr Maße in `ziel1_scene.yaml`, Schablone neu erzeugen und `tools/run_ziel1_sim.sh` erneut laufen lassen.
