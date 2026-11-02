@@ -80,7 +80,13 @@ def run(node, cfg, n_cubes=None, check_every=2, log=print):
     def segment(fn, *a, **kw):
         n0 = len(mi.executed)
         fn(*a, **kw)
+        lim = math.radians(cfg['motion'].get('j6_limit_deg', 120)) + 1e-3
         for entry in mi.executed[n0:]:          # alle in diesem Schritt ausgefuehrten Bahnen
+            j6 = max(abs(p[5]) for p in entry['points_rad'])
+            entry['max_abs_j6_deg'] = round(math.degrees(j6), 1)
+            if j6 > lim:
+                raise MoveItError(f"{entry['segment']}: Gelenk 6 bis {math.degrees(j6):.0f} Grad "
+                                  f"(Grenze {cfg['motion']['j6_limit_deg']})")
             bad = mi.check_executed(entry, every=check_every)
             entry['collision_check'] = 'OK' if not bad else bad
             if bad:

@@ -31,6 +31,7 @@ HOME = mt.SAFE                         # = Ausgangspose der Simulation
 GRIP_OPEN_UM = 60000                   # 2 x 0,030 m (ziel1_scene.yaml: gripper.open)
 GRIP_CLOSE_UM = 36000                  # 2 x 0,018 m (Wuerfel 40 mm - 2 x 2 mm Rand)
 GRIP_EFFORT = 1000                     # 1 N
+J6_LIMIT = 90000                       # J6 blockiert real bei ca. -97 Grad (02.11.2026)
 
 
 def load_plan(path, n_cubes):
@@ -64,6 +65,9 @@ def to_millideg(points_rad):
         q = [round(math.degrees(v) * 1000) for v in p]
         q = gz.clamp_sdk(q) if all(abs(a - b) <= 500 for a, b in zip(q, gz.clamp_sdk(q))) else q
         gz.joint_frames(q)             # wirft bei Verletzung der SDK-Grenzen
+        if abs(q[5]) > J6_LIMIT:
+            raise gz.StopError(f'Gelenk 6 = {q[5] / 1000:.1f} Grad, real nur +-{J6_LIMIT / 1000:.0f} Grad freigegeben. '
+                               'Bahnen mit aktueller Simulation neu erzeugen.')
         out.append(q)
     return out
 

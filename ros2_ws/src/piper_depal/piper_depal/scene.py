@@ -78,37 +78,51 @@ def _mat_to_quat(m):
     return ((m[0][2] + m[2][0]) / S, (m[1][2] + m[2][1]) / S, 0.25 * S, (m[1][0] - m[0][1]) / S)
 
 
-def gripper_axes(psi, pitch_deg):
+# Gelenk 6 am echten Arm (02.11.2026): blockiert bei ca. -97 Grad (Kollisions-/Blockierschutz),
+# obwohl das SDK +-120 Grad erlaubt. Bahnen deshalb nur mit |J6| <= J6_LIMIT_DEG.
+# Zusammenhang aus dem Lauf vom 28.10. (senkrecht greifen): J6 = J1 - 90 Grad - psi,
+# also J6 = 0 bei psi = Richtung zum Wuerfel - 90 Grad.
+J6_ZERO_FINGER_OFFSET = -math.pi / 2     # Backenrichtung bei J6 = 0, relativ zur radialen Richtung
+DROP_ROLL = math.pi / 2                  # Drehung um die Greiferachse ueber dem Eimer -> J6 nahe 0
+
+
+def gripper_axes(psi, pitch_deg, roll=0.0):
     """Achsen von link6 (Spalten x, y, z): Greifer zeigt in Richtung psi und ist um pitch nach unten
     geneigt (90 = senkrecht nach unten, 0 = waagerecht). x-Achse waagerecht quer.
-    Die Backen schliessen entlang der y-Achse von link6; bei pitch 90 liegt sie in Richtung psi (+180)."""
+    Die Backen schliessen entlang der y-Achse von link6; bei pitch 90 liegt sie in Richtung psi (+180).
+    roll dreht x/y um die Greiferachse z (aendert Gelenk 6 um roll)."""
     p = math.radians(pitch_deg)
     z = (math.cos(p) * math.cos(psi), math.cos(p) * math.sin(psi), -math.sin(p))
     x = (math.sin(psi), -math.cos(psi), 0.0)
     y = (z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0])
+    if roll:
+        c, s = math.cos(roll), math.sin(roll)
+        x, y = (tuple(c * a + s * b for a, b in zip(x, y)), tuple(-s * a + c * b for a, b in zip(x, y)))
     return x, y, z
 
 
-def gripper_quat(psi, pitch_deg):
-    x, y, z = gripper_axes(psi, pitch_deg)
+def gripper_quat(psi, pitch_deg, roll=0.0):
+    x, y, z = gripper_axes(psi, pitch_deg, roll)
     m = [[x[0], y[0], z[0]], [x[1], y[1], z[1]], [x[2], y[2], z[2]]]
     return _mat_to_quat(m)
 
 
-def link6_pose_for_tcp(tcp_xyz, psi, pitch_deg, tcp_offset):
+def link6_pose_for_tcp(tcp_xyz, psi, pitch_deg, tcp_offset, roll=0.0):
     """link6-Pose, damit die Greifermitte (TCP) bei tcp_xyz liegt."""
-    _, _, z = gripper_axes(psi, pitch_deg)
+    _, _, z = gripper_axes(psi, pitch_deg, roll)
     pos = tuple(t - tcp_offset * a for t, a in zip(tcp_xyz, z))
-    return pos, gripper_quat(psi, pitch_deg)
+    return pos, gripper_quat(psi, pitch_deg, roll)
 
 
 def finger_angle(cube, prefer):
     """Richtung (rad), entlang der die Backen schliessen: senkrecht zu einer Wuerfelkante
-    (cube.yaw + k * 90 Grad), davon die Lage naechst an prefer (wenig Drehung an Gelenk 6)."""
+    (cube.yaw + k * 90 Grad), davon die Lage naechst an prefer (prefer = Backenrichtung bei J6 = 0)."""
     best = None
     for k in range(4):
         a = cube.yaw + k * math.pi / 2
-        diff = abs((a - prefer + math.pi / 2) % math.pi - math.pi / 2)   # Backen sind 180-Grad-symmetrisch
+        # Voller Kreis statt 180 Grad: die Backen sind zwar symmetrisch, Gelenk 6 aber nicht
+        # (psi und psi + 180 Grad liegen 180 Grad auseinander, eine davon oft ausserhalb der Grenzen).
+        diff = abs((a - prefer + math.pi) % (2 * math.pi) - math.pi)
         if best is None or diff < best[0] - 1e-9:
             best = (diff, a)
     return best[1]
@@ -128,7 +142,7 @@ def plan_cube(scene, cube):
     x, y, z = cube.center
     z += g.get('grasp_above_center', 0.0)
     # Senkrecht von oben: Drehung um die Hochachse frei waehlbar -> Backen an den Wuerfelkanten ausrichten
-    psi = finger_angle(cube, prefer=math.atan2(y, x))
+    psi = finger_angle(cube, prefer=math.atan2(y, x) + J6_ZERO_FINGER_OFFSET)   # |J6| <= 45 Grad
     t = g['tcp_offset']
     grasp = link6_pose_for_tcp((x, y, z), psi, 90, t)
     pre = link6_pose_for_tcp((x, y, z + mo['approach_height']), psi, 90, t)
@@ -136,7 +150,7 @@ def plan_cube(scene, cube):
     bx, by, top = scene.drop_point
     dz = top + mo['drop_clearance'] + cube.size[2] / 2
     bpsi = math.atan2(by, bx)
-    drops = [link6_pose_for_tcp((bx, by, dz), bpsi, p, t) for p in DROP_PITCHES]
+    drops = [link6_pose_for_tcp((bx, by, dz), bpsi, p, t, DROP_ROLL) for p in DROP_PITCHES]
     close = max(0.0, cube.size[1] / 2 - g['grasp_margin'])
     return {'pre': pre, 'grasp': grasp, 'lift': lift, 'drops': drops, 'drop_pitches': DROP_PITCHES,
             'gripper_close': close, 'finger_angle': psi}

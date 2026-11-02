@@ -91,7 +91,16 @@ def test_fingers_close_square_to_cube_faces(yaw_deg):
         axis = sc.finger_axis_world(wp['finger_angle'], 90)
         assert abs(axis[2]) < 1e-9, 'Backenachse muss waagerecht liegen'
         assert _edge_error_deg(axis, c.yaw) < 1e-6, c.name
-        # kleinste Drehung: hoechstens 45 Grad von der radialen Richtung entfernt
-        radial = math.atan2(c.center[1], c.center[0])
-        d = abs((wp['finger_angle'] - radial + math.pi / 2) % math.pi - math.pi / 2)
+        # Gelenk 6 klein halten: Backen hoechstens 45 Grad von ihrer Lage bei J6 = 0 entfernt
+        neutral = math.atan2(c.center[1], c.center[0]) + sc.J6_ZERO_FINGER_OFFSET
+        d = abs((wp['finger_angle'] - neutral + math.pi) % (2 * math.pi) - math.pi)   # voller Kreis
         assert d <= math.pi / 4 + 1e-9
+
+
+def test_drop_roll_keeps_gripper_pointing_into_bin():
+    """Rollen um die Greiferachse (fuer kleines J6) darf die Greiferrichtung nicht aendern."""
+    for p in sc.DROP_PITCHES:
+        a = sc.gripper_axes(-1.0, p)
+        b = sc.gripper_axes(-1.0, p, sc.DROP_ROLL)
+        assert b[2] == pytest.approx(a[2])
+        assert sum(u * v for u, v in zip(a[0], b[0])) == pytest.approx(0, abs=1e-9)

@@ -38,3 +38,4 @@ motion:
   planning_time: 5.0
   planning_attempts: 3
   home_joints_deg: [0, 30, -60, 0, 0, 0]   # aufgerichtete Ausgangspose (siehe Motortest)
+  j6_limit_deg: 90        # echter Arm blockiert J6 bei ca. -97 Grad (02.11.2026), SDK sagt +-120

@@ -69,3 +69,26 @@ def test_refuses_failed_simulation(tmp_path):
     p.write_text(json.dumps(rep))
     with pytest.raises(gz.StopError, match='nicht bestanden'):
         zh.load_plan(p, 1)
+
+
+def test_recover_from_aborted_approach():
+    import ziel1_recover as zr
+    c = Clock()
+    _, plan = zh.load_plan(zh.TRAJ, 1)
+    pts = zh.to_millideg(plan[0][2])
+    stuck = [v + 500 for v in pts[len(pts) * 2 // 3]]      # mitten im Anfahren abgebrochen
+    arm = FastArm(c, stuck, mode=0x01, needs_reset=False, enabled=True)
+    arm.move = 0x01
+    rep = {'segments': []}
+    zr.run(gz.Robot(arm, clock=c), zr.parse([]), rep, log=lambda *a: None)
+    assert rep['completed']
+    assert max(abs(a) for a in arm.angles) <= 1000
+    back = rep['segments'][0]
+    assert back['name'].endswith('rueckwaerts')
+
+
+def test_wrist_rotation_stays_in_real_range():
+    """02.11.2026: J6 blockiert real bei ca. -97 Grad. Alle Bahnen muessen |J6| <= 90 Grad halten."""
+    rep = json.loads(zh.TRAJ.read_text())
+    j6 = [abs(p[5]) for s in rep['segments'] for p in s['points_rad']]
+    assert max(j6) <= math.radians(60)

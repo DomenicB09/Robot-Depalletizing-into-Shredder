@@ -38,6 +38,7 @@ Ergebnis Nachprüfung: 43 Bahnen, keine Kollision, engste Stelle ca. 10 mm; 10 G
 | Die unabhängige Nachprüfung fand Kontakt der Fingerspitzen mit der Palette, den MoveIt (vereinfachte Kollisionskörper) nicht sah. | Greifhöhe 12 mm über Würfelmitte → jetzt ≥ 11 mm Abstand |
 | Greiferbacke kam der Behälterwand auf 2–4 mm nahe. | Behälterwände in der Planung um 1 cm aufgedickt → jetzt ≥ 9,5 mm |
 | Greifer war radial zum Arm ausgerichtet, nicht zu den Würfelkanten: Backen bis 35° schräg (im Video entdeckt, 28.10.). Die Kollisionsprüfung hatte das nicht erfasst, weil dabei nichts kollidiert. | Backen schließen jetzt senkrecht zu einer Würfelfläche (von 4 Lagen die mit der kleinsten Drehung an Gelenk 6); neue Prüfung der Greifausrichtung in Test und Nachprüfung; Würfel dürfen per `yaw_deg` gedreht liegen |
+| **Echter Arm, 02.11.:** Gelenk 6 blockiert bei ca. −97° (Kollisions-/Blockierschutz, Motor schaltet ab), obwohl das SDK ±120° erlaubt. Die alte Greiferwahl brauchte J6 = −112° beim Anfahren von Würfel 0. | Backenlage so gewählt, dass \|J6\| ≤ 45° beim Greifen, über dem Behälter J6 ≈ 0; Planer mit Pfadgrenze \|J6\| ≤ 90°, Prüfung nach jeder Bahn; Hardware-Skript verweigert Bahnen mit \|J6\| > 90° |
 | OMPL ist zufallsbasiert; selten verwirft MoveIt eine Bahn (Würfel streift Behälterrand). | Neu planen, notfalls Umweg über Ausgangspose |
 
 ## Ausführen
@@ -54,6 +55,17 @@ python simulation/ziel1_replay.py results/<lauf>/ziel1_report.json --video ziel1
 1. Realen Aufbau vermessen und `ziel1_scene.yaml` anpassen, Simulation erneut laufen lassen.
 2. CAN-Bus stabil (0 Fehlerframes), AgileX-Treiber unter Linux in Betrieb nehmen (`docs/SETUP_ROS2.md`).
 3. Gleiches Programm gegen den echten Treiber statt `mock_components`, zuerst mit 10 % Geschwindigkeit und 1 Würfel.
+
+## Am echten Arm (Windows, ohne ROS)
+
+Der Arm wird über `hardware/ziel1_hardware.py` angesteuert. Es plant nicht neu, sondern fährt die
+Gelenkbahnen eines bestandenen Simulationslaufs (`hardware/ziel1_trajectories.json` = `ziel1_report.json`)
+langsam nach (Standard 10 °/s). Greifer: auf 60 mm, zu 36 mm.
+
+- `START_ZIEL1_TEST.cmd`: 1 Würfel (`--cubes N` für mehr)
+- `ZIEL1_RUECKWEG.cmd`: nach einem Abbruch Fehler quittieren, Bahn rückwärts zur Ausgangspose, auf Null
+- Offline-Vorschau ohne Hardware: `python ziel1_hardware.py --cubes 10`
+- Protokolle: `reports-history/*-ziel1.json`
 
 ## Realen Aufbau an die Simulation anpassen
 

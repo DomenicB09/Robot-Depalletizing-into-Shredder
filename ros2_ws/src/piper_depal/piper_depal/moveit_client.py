@@ -207,6 +207,9 @@ class MoveItClient:
                                                tolerance_below=0.001, weight=1.0)
                                for j, v in zip(ARM_JOINTS, target)]
         req.goal_constraints = [c]
+        lim = math.radians(float(mo.get('j6_limit_deg', 120)))
+        req.path_constraints.joint_constraints = [JointConstraint(
+            joint_name='joint6', position=0.0, tolerance_above=lim, tolerance_below=lim, weight=1.0)]
         goal = MoveGroup.Goal(request=req, planning_options=PlanningOptions(plan_only=False, replan=True,
                                                                            replan_attempts=2))
         t0 = time.monotonic()
