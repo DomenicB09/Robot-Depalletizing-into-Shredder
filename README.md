@@ -3,6 +3,10 @@
 AgileX PiPER räumt eine Palette ab und wirft die Objekte in einen Behälter (Schredder-Ersatz).
 Weg A: **ROS 2 Humble + MoveIt 2**, zuerst vollständig in der Simulation, danach am echten Arm.
 
+> **Ziel (Englisch, aus der Roadmap):** A ToF camera above the pallet detects all objects on it, including their position and size,
+> regardless of where they lie or how many there are. The robot grasps each object according to its size and shape, plans its
+> path using the object’s dimensions and carries it to the shredder. A regular camera then verifies success.
+
 ## Stand (14.12.2026)
 
 Übersicht mit Messwerten, Grenzen und Startbefehlen je Meilenstein: **[docs/MEILENSTEINE.md](docs/MEILENSTEINE.md)**
