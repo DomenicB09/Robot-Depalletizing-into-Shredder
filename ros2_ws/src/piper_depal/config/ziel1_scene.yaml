@@ -1,41 +1,51 @@
 # Ziel 1: feste Positionen. Alle Masse in Metern, Koordinaten im Roboter-Fusskoordinatensystem
-# (base_link): x nach vorne, y nach links, z nach oben, Ursprung = Unterseite des Roboterfusses.
-# PLATZHALTER: Werte an den realen Aufbau anpassen (Massband reicht fuer Ziel 1).
+# (base_link): x nach vorne, y nach links, z nach oben, Ursprung = Oberkante Roboterplatte.
+# Stand 11.11.2026: echter Aufbau (Variante A, Palette 5 cm nach vorne, 2 cm hoeher), aus Scan + Massband.
 
-board:            # Holzbrett, auf dem der Arm steht (Oberkante = z 0)
-  size: [0.60, 0.45, 0.018]
-  center_xy: [0.15, 0.0]
+board:            # Roboterplatte (35 x 60 x 1,8 cm), Oberkante = z 0
+  size: [0.60, 0.35, 0.018]
+  center_xy: [0.0, 0.001]
 
-pallet:           # Palette (vereinfacht als Quader)
-  size: [0.16, 0.30, 0.04]
-  center_xy: [0.24, 0.03]
+pallet:
+  size: [0.16, 0.30, 0.06]
+  center_xy: [0.27, 0.0]
 
-bin:              # Muelleimer / Schredder-Ersatz, oben offen
+bin:
   inner_size: [0.18, 0.18]
   height: 0.20
   wall: 0.006
-  center_xy: [0.18, -0.27]
+  center_xy: [0.506, 0.0]
+  base_z: -0.018           # steht auf der Grundplatte
 
-cubes:            # Objekte auf der Palette
+cubes:
   size: 0.04
-  rows_x: [0.20, 0.28]                         # zwei Reihen (8 cm Abstand: Platz fuer die offenen Backen)
-  cols_y: [-0.08, -0.025, 0.03, 0.085, 0.14]   # fuenf Spalten -> 10 Wuerfel
-  # Greifen senkrecht von oben gelingt nur bis ca. 0,33 m Abstand zur Armachse (Gelenk 5 +-70 Grad)
+  rows_x: [0.23, 0.31]
+  cols_y: [-0.11, -0.055, 0.0, 0.055, 0.11]
 
 gripper:
-  tcp_offset: 0.12      # Abstand link6 -> Mitte der Greiferbacken (aus Robotermodell)
-  open: 0.03            # joint7 [m] je Backe: 60 mm Oeffnung (max. 0.035 = 70 mm; weiter oeffnen streift Nachbarwuerfel)
-  grasp_margin: 0.002   # je Backe weiter schliessen als halbe Wuerfelbreite
-  grasp_above_center: 0.012   # oberhalb der Wuerfelmitte greifen: Fingerspitzen bleiben ~1,5 cm ueber der Palette
+  tcp_offset: 0.12
+  open: 0.03
+  grasp_margin: 0.002
+  grasp_above_center: 0.012
 
 motion:
-  approach_height: 0.04     # Anfahrhoehe ueber der Greifposition (senkrecht von oben max. ca. 5 cm, Gelenk 5 +-70 Grad)
+  approach_height: 0.04
   lift_height: 0.045
-  drop_clearance: 0.06      # Abstand Wuerfelunterkante ueber Eimerrand beim Loslassen
-  bin_padding: 0.01         # Eimerwaende fuer die Planung um 1 cm aufgedickt (Sicherheitsabstand)
+  drop_clearance: 0.06
+  bin_padding: 0.01
   velocity_scaling: 0.3
   acceleration_scaling: 0.3
   planning_time: 5.0
   planning_attempts: 3
-  home_joints_deg: [0, 30, -60, 0, 0, 0]   # aufgerichtete Ausgangspose (siehe Motortest)
+  home_joints_deg: [0, 30, -60, 0, 0, 0]
   j6_limit_deg: 90        # echter Arm blockiert J6 bei ca. -97 Grad (02.11.2026), SDK sagt +-120
+
+extra_boxes:              # feste Hindernisse (name: size [x,y,z], center [x,y,z])
+  grundplatte:   {size: [1.25, 0.625, 0.012], center: [0.278, -0.003, -0.024]}
+  klotz_vorne:   {size: [0.047, 0.10, 0.023], center: [0.3235, 0.0, -0.0065]}
+  klotz_hinten:  {size: [0.047, 0.10, 0.023], center: [-0.3235, 0.0, -0.0065]}
+  klotz_links:   {size: [0.10, 0.047, 0.023], center: [0.0, 0.1995, -0.0065]}
+  klotz_rechts:  {size: [0.10, 0.047, 0.023], center: [0.0, -0.1975, -0.0065]}
+  pfosten:       {size: [0.057, 0.057, 0.82], center: [0.81, -0.05, 0.392]}
+  ausleger:      {size: [0.50, 0.048, 0.048], center: [0.56, -0.05, 0.826]}
+  kamera_platzhalter: {size: [0.12, 0.12, 0.12], center: [0.34, -0.05, 0.74]}

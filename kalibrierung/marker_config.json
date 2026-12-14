@@ -1,0 +1,16 @@
+{
+ "familie": "tag36h11",
+ "greifer": {
+  "0": 0.04,
+  "1": 0.03,
+  "2": 0.025,
+  "3": 0.02
+ },
+ "referenz": {
+  "10": 0.05,
+  "11": 0.05,
+  "12": 0.05,
+  "13": 0.05
+ },
+ "hinweis": "Kantenlaenge = schwarzes Quadrat aussen, in Metern"
+}

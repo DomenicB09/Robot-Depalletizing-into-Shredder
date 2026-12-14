@@ -5,15 +5,22 @@ MoveIt-Planung + unabhaengige MuJoCo-Nachpruefung, 0 Kollisionen). Es wird NICHT
 der Arm faehrt exakt die gepruefte Gelenkbahn, nur langsamer.
 
 Ablauf je Wuerfel (wie in der Simulation):
-  anfahren -> Greifer auf (60 mm) -> absenken -> Greifer zu (36 mm) -> anheben -> zum Eimer -> Greifer auf
+  anfahren -> Greifer auf (60 mm) -> absenken -> Greifer zu (40 mm) -> anheben -> zum Eimer -> Greifer auf
 Davor: Freifahren (J2/J3) und Ausgangspose [0, 30, -60, 0, 0, 0].
 Danach: zurueck zur Ausgangspose, dann Zusammenfalten auf Null (abschaltbar mit --stay).
+
+Die Fahrten zwischen Ausgangspose, Eimer und den Wuerfeln setzt ziel1_graph.Roadmap aus den
+geprueften Bahnen zusammen. Dadurch geht auch: ab Wuerfel K beginnen (--start), einen verfehlten
+Wuerfel auslassen (--check-grasp) und nach dem laufenden Wuerfel sauber anhalten
+(Datei fernstart/anhalten anlegen).
 
 Sicherheit: Abbruch bei Fehlerstatus, Moduswechsel, Motorfehler, CAN-Fehlerframe oder
 Nachlauffehler > --max-tracking Grad (Blockade/Kollision). Strg+C ist KEIN Not-Halt.
 
   python ziel1_hardware.py                       # Offline-Vorschau: Bahnen pruefen, kein Hardwarezugriff
   python ziel1_hardware.py --execute --cubes 1   # echter Arm, 1 Wuerfel
+  python ziel1_hardware.py --execute --cubes 10  # alle 10 Wuerfel
+  python ziel1_hardware.py --execute --cubes 10 --check-grasp --close-mm 36 --effort 0.5
 """
 import argparse
 from datetime import datetime, timezone
@@ -24,56 +31,95 @@ import struct
 
 import go_zero as gz
 import motor_test as mt
+from ziel1_graph import Roadmap, load_report, path_length, to_millideg, J6_LIMIT  # noqa: F401
 
 ROOT = Path(__file__).resolve().parent
 TRAJ = ROOT / 'ziel1_trajectories.json'
+STOP_FILE = ROOT / 'fernstart' / 'anhalten'   # existiert -> nach dem laufenden Wuerfel aufhoeren
 HOME = mt.SAFE                         # = Ausgangspose der Simulation
 GRIP_OPEN_UM = 60000                   # 2 x 0,030 m (ziel1_scene.yaml: gripper.open)
-GRIP_CLOSE_UM = 36000                  # 2 x 0,018 m (Wuerfel 40 mm - 2 x 2 mm Rand)
+GRIP_CLOSE_UM = 40000                  # genau Wuerfelbreite 40 mm (Wunsch 02.11.2026; Simulation: 36 mm)
 GRIP_EFFORT = 1000                     # 1 N
-J6_LIMIT = 90000                       # J6 blockiert real bei ca. -97 Grad (02.11.2026)
 
 
-def load_plan(path, n_cubes):
-    rep = json.loads(Path(path).read_text(encoding='utf-8'))
-    if not rep.get('passed') or rep.get('collisions_found'):
-        raise gz.StopError('Simulationslauf ist nicht bestanden, Bahnen werden nicht gefahren.')
-    segs = rep['segments']
-    plan = []
-    for i in range(n_cubes):
+def cube_order(rm, args):
+    order = [i for i in rm.cubes if i >= args.start][:args.cubes]
+    if not order:
+        raise gz.StopError(f'Keine Wuerfel ab Nummer {args.start} im Simulationslauf.')
+    return order
+
+
+def sequence(rm, args):
+    """Ablauf als Generator. Liefert ('bahn', name, pts) | ('greifer', name, um) | ('halten', name, s)
+    | ('wuerfel', i, status). Nach jedem 'greifer' bekommt er die gemessene Breite (mm oder None)."""
+    here = rm.home
+
+    def goto(node):
+        nonlocal here
+        route = rm.route(here, node)
+        if route:                              # mehrere Transferbahnen ohne Halt dazwischen fahren
+            pts = list(route[0][1])
+            for _, more in route[1:]:
+                pts += list(more[1:])
+            yield ('bahn', ' + '.join(n for n, _ in route), pts)
+        here = node
+
+    if args.check is not None:                 # Pruefposition ueber einem Wuerfel
+        c = rm.cube[args.check]
+        tag = f'cube_{args.check:02d}:'
+        yield from goto(c['ueber'])
+        yield ('greifer', f'{tag} oeffnen', GRIP_OPEN_UM)
+        yield ('bahn', *c['absenken'])
+        yield ('halten', f'{tag} offen auf Greifhoehe (Ausrichtung pruefen)', args.hold)
+        yield ('greifer', f'{tag} greifen', round(args.close_mm * 1000))
+        yield ('halten', f'{tag} zu (Greifbreite pruefen)', args.hold)
+        yield ('greifer', f'{tag} oeffnen', GRIP_OPEN_UM)
+        yield ('bahn', c['absenken'][0] + ' (rueckwaerts)', c['absenken'][1][::-1])
+        here = c['ueber']
+        yield from goto(rm.home)
+        return
+
+    misses = 0
+    for i in cube_order(rm, args):
+        if STOP_FILE.exists():
+            yield ('wuerfel', i, 'angehalten')
+            break
+        c = rm.cube[i]
         tag = f'cube_{i:02d}:'
-        mine = [s for s in segs if s['segment'].startswith(tag)]
-        if not mine:
-            raise gz.StopError(f'Keine Bahnen fuer Wuerfel {i} in {path}')
-        for s in mine:
-            plan.append(('bahn', s['segment'], s['points_rad']))
-            kind = s['segment'].split(':', 1)[1].strip()
-            if kind.startswith('anfahren') and s is [m for m in mine if 'anfahren' in m['segment']][-1]:
-                plan.append(('greifer', f'{tag} oeffnen', GRIP_OPEN_UM))
-            elif kind == 'absenken':
-                plan.append(('greifer', f'{tag} greifen', GRIP_CLOSE_UM))
-            elif kind == 'zum Eimer':
-                plan.append(('greifer', f'{tag} loslassen', GRIP_OPEN_UM))
-    back = next(s for s in segs if s['segment'].startswith('zurueck'))
-    plan.append(('bahn', back['segment'], back['points_rad']))
-    return rep, plan
+        yield from goto(c['ueber'])
+        yield ('greifer', f'{tag} oeffnen', GRIP_OPEN_UM)
+        yield ('bahn', *c['absenken'])
+        here = c['greif']
+        width = yield ('greifer', f'{tag} greifen', round(args.close_mm * 1000))
+        if args.check_grasp and width is not None and width < args.close_mm + args.grasp_margin:
+            misses += 1
+            yield ('greifer', f'{tag} oeffnen (nichts gegriffen)', GRIP_OPEN_UM)
+            yield ('bahn', c['absenken'][0] + ' (rueckwaerts)', c['absenken'][1][::-1])
+            here = c['ueber']
+            yield ('wuerfel', i, 'verfehlt')
+            if args.on_miss == 'stopp' or misses >= 2:
+                break
+            continue
+        misses = 0
+        (n1, p1), (n2, p2) = c['anheben'], c['zum_eimer']
+        yield ('bahn', f'{n1} + zum Eimer', list(p1) + list(p2[1:]))   # anheben und weiter ohne Halt
+        here = rm.eimer
+        yield ('greifer', f'{tag} loslassen', GRIP_OPEN_UM)
+        yield ('wuerfel', i, 'im Eimer' if args.check_grasp else 'abgelegt (ohne Greifkontrolle)')
+    yield from goto(rm.home)
 
 
-def to_millideg(points_rad):
-    out = []
-    for p in points_rad:
-        q = [round(math.degrees(v) * 1000) for v in p]
-        q = gz.clamp_sdk(q) if all(abs(a - b) <= 500 for a, b in zip(q, gz.clamp_sdk(q))) else q
-        gz.joint_frames(q)             # wirft bei Verletzung der SDK-Grenzen
-        if abs(q[5]) > J6_LIMIT:
-            raise gz.StopError(f'Gelenk 6 = {q[5] / 1000:.1f} Grad, real nur +-{J6_LIMIT / 1000:.0f} Grad freigegeben. '
-                               'Bahnen mit aktueller Simulation neu erzeugen.')
-        out.append(q)
-    return out
-
-
-def path_length(pts):
-    return sum(max(abs(b - a) for a, b in zip(p, q)) for p, q in zip(pts, pts[1:])) / 1000
+def hold(r, args, report, name, seconds, log):
+    log(f'> HALTEN {name}: {seconds:.0f} s')
+    pose = gz.clamp_sdk(r.angles())
+    end = r.clock() + seconds
+    while r.clock() < end:
+        r.send_target(pose)
+        r.read_for(0.1)
+        if r.mode != 0x01:
+            raise gz.StopError('Arm hat die CAN-Steuerung verlassen.')
+    report['segments'].append({'name': name, 'max_lag_deg': 0.0, 'halten_s': seconds,
+                               'pose_deg': [round(a / 1000, 2) for a in r.angles()]})
 
 
 def sample(pts, s):
@@ -133,21 +179,38 @@ def play(r, args, stats, report, name, pts, log):
 
 def grip(r, args, report, name, width_um, log):
     if args.no_gripper:
-        return
+        return None
     hold = r.angles()
-    for _ in range(round(args.grip_time / 0.1)):
-        r.send(0x159, struct.pack('>iHBB', width_um, GRIP_EFFORT, 0x01, 0x00))
+    last, still, t0 = None, 0, r.clock()
+    for k in range(round(args.grip_time / 0.1)):
+        r.send(0x159, struct.pack('>iHBB', width_um, round(args.effort * 1000), 0x01, 0x00))
         r.send_target(gz.clamp_sdk(hold))
         r.read_for(0.1)
+        fb = r.latest.get(0x2A8)
+        if fb is None:
+            continue
+        w = struct.unpack('>i', fb[0:4])[0]
+        still = still + 1 if last is not None and abs(w - last) < 300 else 0
+        last = w
+        # fertig, sobald der Greifer am Ziel ist oder an einem Wuerfel steht (0,3 s keine Bewegung)
+        if r.clock() - t0 >= 0.4 and (abs(w - width_um) < 1000 or still >= 3):
+            break
     fb = r.latest.get(0x2A8)
     meas = round(struct.unpack('>i', fb[0:4])[0] / 1000, 1) if fb else None
     log(f'> Greifer {name:<29} Soll {width_um / 1000:.0f} mm, gemessen {meas} mm')
     report['gripper'].append({'name': name, 'soll_mm': width_um / 1000, 'ist_mm': meas})
+    return meas
 
 
 def run(r, args, report, log=print):
-    rep, plan = load_plan(args.trajectories, args.cubes)
+    rep = load_report(args.trajectories)
+    rm = Roadmap(rep)
     report['source'] = {'time_utc': rep.get('time_utc'), 'passed': rep.get('passed')}
+    report['cubes'] = []
+    try:
+        STOP_FILE.unlink()                     # alte Anhalte-Anforderung verwerfen
+    except OSError:
+        pass
     r.read_for(1.0)
     r.fresh()
     mt.ensure_can(r, args, log)
@@ -162,11 +225,26 @@ def run(r, args, report, log=print):
     mt.move(r, args, stats, report, 'Ausgangspose', HOME, log)
     if not args.no_gripper:
         grip(r, args, report, 'Start: zu (wie Simulation)', 0, log)
-    for kind, name, data in plan:
+    t_cube = r.clock()
+    gen = sequence(rm, args)
+    action = next(gen)
+    while True:
+        kind, name, data = action
+        result = None
         if kind == 'bahn':
-            play(r, args, stats, report, name, to_millideg(data), log)
+            play(r, args, stats, report, name, data, log)
+        elif kind == 'halten':
+            hold(r, args, report, name, data, log)
+        elif kind == 'greifer':
+            result = grip(r, args, report, name, data, log)
         else:
-            grip(r, args, report, name, data, log)
+            report['cubes'].append({'wuerfel': name, 'status': data, 'dauer_s': round(r.clock() - t_cube, 1)})
+            log(f'=== Wuerfel {name}: {data} ({r.clock() - t_cube:.0f} s) ===')
+            t_cube = r.clock()
+        try:
+            action = gen.send(result)
+        except StopIteration:
+            break
     if not args.stay:
         mt.move(r, args, stats, report, 'Zusammenfalten (Null)', [0, 0, 0, 0, 0, 0], log)
     stats.temps_after = mt.temps(r.latest)
@@ -174,16 +252,32 @@ def run(r, args, report, log=print):
     report['motors'] = [{'gelenk': i + 1, 'max_strom_A': round(stats.max_current[i], 3),
                          'max_nachlauf_grad': round(stats.max_track[i], 2)} for i in range(6)]
     report['completed'] = True
-    lag = max(s['max_lag_deg'] for s in report['segments'])
+    lag = max(s.get('max_lag_deg', 0) for s in report['segments'])
     log('')
-    log(f'FERTIG: {args.cubes} Wuerfel-Ablauf(e), {len(report["segments"])} Bewegungen in '
-        f'{report["duration_s"]} s, groesster Nachlauf {lag:.1f} Grad.')
+    if args.check is not None:
+        what = f'Pruefposition Wuerfel {args.check}'
+    else:
+        ok = sum(c['status'] != 'verfehlt' and c['status'] != 'angehalten' for c in report['cubes'])
+        miss = [c['wuerfel'] for c in report['cubes'] if c['status'] == 'verfehlt']
+        what = f'{ok} von {len(cube_order(rm, args))} Wuerfeln abgelegt' + (f', verfehlt: {miss}' if miss else '')
+        if any(c['status'] == 'angehalten' for c in report['cubes']):
+            what += ', auf Anforderung angehalten'
+    log(f'FERTIG: {what}. {len(report["segments"])} Bewegungen in {report["duration_s"]} s, '
+        f'groesster Nachlauf {lag:.1f} Grad.')
 
 
 def parse(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--execute', action='store_true', help='Echter Arm (sonst Offline-Vorschau)')
-    ap.add_argument('--cubes', type=int, default=1, help='Anzahl Wuerfel in Reihenfolge 0..9 (Standard 1)')
+    ap.add_argument('--cubes', type=int, default=1, help='Anzahl Wuerfel (Standard 1, alle: 10)')
+    ap.add_argument('--start', type=int, default=0, help='Mit diesem Wuerfel beginnen (0-9), z. B. nach einem Abbruch')
+    ap.add_argument('--check-grasp', action='store_true',
+                    help='Greifkontrolle: Greifer bleibt am Wuerfel stehen -> gegriffen; schliesst bis Soll -> leer. '
+                         'Braucht eine Greifbreite kleiner als der Wuerfel (z. B. --close-mm 36)')
+    ap.add_argument('--grasp-margin', type=float, default=1.5, help='mm ueber Soll, ab denen ein Wuerfel als gegriffen gilt')
+    ap.add_argument('--cube-mm', type=float, default=40.0, help='Kantenlaenge der echten Wuerfel in mm')
+    ap.add_argument('--on-miss', choices=['weiter', 'stopp'], default='stopp',
+                    help='Nichts gegriffen: aufhoeren (Standard) oder naechster Wuerfel. Achtung weiter: die Bahnen sind ohne den liegengebliebenen Wuerfel geprueft. 2 Fehlgriffe in Folge stoppen immer')
     ap.add_argument('--trajectories', default=str(TRAJ))
     ap.add_argument('--vel', type=float, default=10.0, help='Gelenkgeschwindigkeit Grad/s (max 30)')
     ap.add_argument('--speed', type=int, default=30, help='MOVE_J-Geschwindigkeit in %% (max 60)')
@@ -192,29 +286,57 @@ def parse(argv=None):
     ap.add_argument('--start-tol', type=float, default=4.0, help='Max. Abstand zum Bahnanfang in Grad')
     ap.add_argument('--grip-time', type=float, default=1.5, help='Sekunden je Greiferbefehl')
     ap.add_argument('--no-gripper', action='store_true')
+    ap.add_argument('--close-mm', type=float, default=GRIP_CLOSE_UM / 1000,
+                    help='Greifbreite beim Zugreifen in mm (Standard 40 = Wuerfelbreite)')
+    ap.add_argument('--effort', type=float, default=GRIP_EFFORT / 1000, help='Greifkraft in N (0,2-3)')
+    ap.add_argument('--check', type=int, default=None, metavar='I',
+                    help='Pruefposition: nur ueber Wuerfel I absenken, halten, zugreifen, zurueck')
+    ap.add_argument('--hold', type=float, default=20.0, help='Haltezeit je Pruefschritt in s')
     ap.add_argument('--stay', action='store_true', help='Am Ende in Ausgangspose bleiben statt auf Null')
     a = ap.parse_args(argv)
     a.vel = max(1.0, min(30.0, a.vel))
     a.speed = max(1, min(60, a.speed))
     a.cubes = max(1, min(10, a.cubes))
+    a.start = max(0, min(9, a.start))
+    if a.check_grasp and a.close_mm > a.cube_mm - 2 * a.grasp_margin:
+        ap.error(f'Greifkontrolle braucht --close-mm deutlich unter der Wuerfelbreite ({a.cube_mm} mm), '
+                 f'z. B. --close-mm {a.cube_mm - 4:.0f}')
+    a.close_mm = max(0.0, min(70.0, a.close_mm))
+    a.effort = max(0.2, min(3.0, a.effort))
+    if a.check is not None:
+        a.check = max(0, min(9, a.check))
     return a
 
 
 def preview(args):
-    rep, plan = load_plan(args.trajectories, args.cubes)
-    print(f'OFFLINE-VORSCHAU ({args.cubes} Wuerfel, {args.vel} Grad/s), Quelle: Simulationslauf {rep.get("time_utc")}')
+    rep = load_report(args.trajectories)
+    rm = Roadmap(rep)
+    what = f'Pruefposition Wuerfel {args.check}' if args.check is not None else \
+        f'Wuerfel {cube_order(rm, args)}'
+    print(f'OFFLINE-VORSCHAU ({what}, {args.vel} Grad/s), Quelle: Simulationslauf {rep.get("time_utc")}')
     total = 0.0
-    for kind, name, data in plan:
+    gen = sequence(rm, args)
+    action = next(gen)
+    while True:
+        kind, name, data = action
         if kind == 'bahn':
-            pts = to_millideg(data)
-            d = max(0.8, 1.6 * path_length(pts) / args.vel)
+            d = max(0.8, 1.6 * path_length(data) / args.vel)
             total += d
-            print(f'  Bahn    {name:<36} {len(pts):3d} Punkte, {path_length(pts):6.1f} Grad, {d:4.1f} s, '
-                  f'Ende {[round(v / 1000, 1) for v in pts[-1]]}')
-        else:
+            print(f'  Bahn    {name:<44} {len(data):3d} Punkte, {path_length(data):6.1f} Grad, {d:4.1f} s')
+        elif kind == 'halten':
+            total += data
+            print(f'  Halten  {name:<44} {data:.0f} s')
+        elif kind == 'greifer':
             total += args.grip_time
-            print(f'  Greifer {name:<36} {data / 1000:.0f} mm')
-    print(f'Alle Punkte innerhalb der SDK-Grenzen. Geschaetzte Dauer ohne Freifahren: {total:.0f} s')
+            print(f'  Greifer {name:<44} {data / 1000:.0f} mm')
+        else:
+            print(f'  --- Wuerfel {name}: {data}')
+        try:
+            action = gen.send(None)
+        except StopIteration:
+            break
+    print(f'Alle Punkte innerhalb der SDK-Grenzen und |J6| <= {J6_LIMIT // 1000} Grad. '
+          f'Geschaetzte Dauer ohne Freifahren: {total / 60:.1f} min')
 
 
 def main(argv=None):
@@ -222,7 +344,8 @@ def main(argv=None):
     if not args.execute:
         preview(args)
         return 0
-    print(f'REALE ROBOTERBEWEGUNG - Ziel 1, {args.cubes} Wuerfel. Strg+C ist KEIN Not-Halt.')
+    what = f'Pruefposition Wuerfel {args.check}' if args.check is not None else f'{args.cubes} Wuerfel ab Nr. {args.start}'
+    print(f'REALE ROBOTERBEWEGUNG - Ziel 1, {what}. Strg+C ist KEIN Not-Halt.')
     report = {'time_utc': datetime.now(timezone.utc).isoformat(), 'args': vars(args),
               'completed': False, 'segments': [], 'gripper': []}
     bus = robot = None
@@ -238,6 +361,7 @@ def main(argv=None):
         code = 2
     finally:
         if bus is not None:
+            report['bus'] = dict(bus.stats)
             bus.close()
         d = ROOT / 'reports-history'
         d.mkdir(exist_ok=True)

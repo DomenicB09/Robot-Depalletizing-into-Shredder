@@ -1,0 +1,38 @@
+# Stufe 2: Wuerfel liegen beliebig auf dem Brett, die Kamera findet sie.
+# Koordinaten wie Ziel 1 (base_link, Ursprung = Oberkante Roboterplatte, x vorne, y links, z oben).
+# Stand 14.12.2026, VORLAEUFIG bis zum Einmessen Kamera <-> Roboter.
+#
+# Kameramessung 14.12. (kamera/20261214_170225):
+#   Brett ca. 0,81 x 0,40 m, eben (RMS 1,6 mm), Oberkante 0,023 m ueber der Roboterplatte
+#   (0,041 m ueber der Grundplatte), ca. 1 Grad gegen die Grundplatte gekippt.
+#   Kamera 0,734 m ueber dem Brett, Blick 1,6 Grad neben senkrecht (IMU).
+# Die Lage des Brettes zum Roboter ist noch nicht gemessen -> Brett hier bewusst zu gross
+# eingetragen ("lieber groesser als kleiner"): ganze Flaeche vor der Roboterplatte, 3 mm hoeher.
+
+objects:
+  cube_sizes: [0.025]           # vorhandene Wuerfel 2,5 cm; weitere Groessen folgen
+
+extra_boxes:
+  grundplatte:   {size: [1.25, 0.625, 0.012], center: [0.278, -0.003, -0.024]}
+  klotz_vorne:   {size: [0.047, 0.10, 0.023], center: [0.3235, 0.0, -0.0065]}
+  klotz_hinten:  {size: [0.047, 0.10, 0.023], center: [-0.3235, 0.0, -0.0065]}
+  klotz_links:   {size: [0.10, 0.047, 0.023], center: [0.0, 0.1995, -0.0065]}
+  klotz_rechts:  {size: [0.10, 0.047, 0.023], center: [0.0, -0.1975, -0.0065]}
+  # Brett grosszuegig: x 0,28..0,84, y -0,50..0,50, von Grundplatte bis 0,026
+  brett:         {size: [0.56, 1.00, 0.044], center: [0.56, 0.0, 0.004]}
+  pfosten:       {size: [0.057, 0.057, 0.82], center: [0.81, -0.05, 0.392]}
+  ausleger:      {size: [0.50, 0.048, 0.048], center: [0.56, -0.05, 0.826]}
+  # Kamera haengt ueber der Brettmitte, Unterkante ca. 0,757 m; Platzhalter grosszuegig
+  kamera:        {size: [0.14, 0.10, 0.08], center: [0.50, -0.05, 0.79]}
+
+bin: null                       # Position fuer Stufe 2 noch offen (alter Platz ist jetzt Brett)
+
+gripper:
+  tcp_offset: 0.12
+  open_max: 0.035               # je Backe (70 mm gesamt)
+  grasp_margin: 0.002
+
+motion:
+  safe_height_above_board: 0.15 # Transferhoehe ueber Brett-Oberkante
+  home_joints_deg: [0, 30, -60, 0, 0, 0]
+  j6_limit_deg: 90

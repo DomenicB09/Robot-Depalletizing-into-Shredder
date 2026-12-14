@@ -1,0 +1,38 @@
+{
+ "name": "RealSense D435IF",
+ "serial_number": "261822078844",
+ "firmware_version": "5.15.1.55",
+ "usb_type_descriptor": "3.2",
+ "product_line": "D400",
+ "depth_scale_m": 0.0010000000474974513,
+ "color_intrinsics": {
+  "width": 1280,
+  "height": 720,
+  "fx": 906.216552734375,
+  "fy": 905.10595703125,
+  "ppx": 658.7423706054688,
+  "ppy": 387.53997802734375,
+  "model": "distortion.inverse_brown_conrady",
+  "coeffs": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "depth_aligned_to_color": true,
+ "frames": 15,
+ "gravity_cam": [
+  -0.25771876037120817,
+  -0.07864933099597693,
+  -9.712113265991212
+ ],
+ "depth_valid_fraction": 0.9697960069444445,
+ "depth_mm_center": 736,
+ "depth_mm_p5_p50_p95": [
+  713.0,
+  747.0,
+  1542.0
+ ]
+}

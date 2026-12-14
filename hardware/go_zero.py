@@ -29,6 +29,7 @@ SDK_LIMITS = [(-149994, 149994), (0, 179908), (-169996, 0),
               (-99981, 99981), (-69900, 69900), (-119999, 119999)]
 LIMIT_TOLERANCE = 3000          # 3 Grad Messtoleranz an Bereichsgrenzen (Null liegt bei J2/J3 auf der Grenze)
 FEEDBACK = [0x2A1, 0x2A5, 0x2A6, 0x2A7, *range(0x261, 0x267)]
+SLOW_MAX_AGE = 1.0              # Motor-Statusframes 0x261-0x266 [s]
 CTRL_MODES = {0x00: 'Standby', 0x01: 'CAN', 0x02: 'Teach', 0x03: 'Ethernet', 0x04: 'WiFi',
               0x05: 'Fernbedienung', 0x06: 'Linkage-Teach', 0x07: 'Offline-Trajektorie'}
 
@@ -104,9 +105,13 @@ class Robot:
         self.bus.send(can_id, data)
         self.sent.append({'t': round(self.clock(), 3), 'id': f'0x{can_id:03X}', 'data': data.hex(' ')})
 
-    def fresh(self, max_age=0.3):
+    def fresh(self, max_age=0.3, slow_max_age=SLOW_MAX_AGE):
+        """Status und Winkel (ca. 200 Hz) muessen juenger als max_age sein. Die Motor-Statusframes
+        0x261-0x266 kommen nur mit ca. 30 Hz und gehen bei ausgelastetem Rechner (z. B. Akku-
+        Sparmodus) als Erste verloren: dafuer gilt slow_max_age (02.11.2026: 2 Abbrueche wegen 0x265)."""
         now = self.clock()
-        missing = [f'0x{k:03X}' for k in FEEDBACK if now - self.stamps.get(k, -math.inf) > max_age]
+        missing = [f'0x{k:03X}' for k in FEEDBACK
+                   if now - self.stamps.get(k, -math.inf) > (slow_max_age if 0x261 <= k <= 0x266 else max_age)]
         if missing:
             raise StopError('Fehlende/veraltete Rueckmeldungen: ' + ', '.join(missing))
 
@@ -261,7 +266,24 @@ def run(robot, args, report, log=print, countdown=True):
 
 
 class GsUsbBus:
-    def __init__(self):
+    """candleLight-Adapter. Ein eigener Lesethread holt die Frames laufend vom USB ab (ca. 3200/s),
+    auch waehrend gesendet wird. Vorher wurde nur zwischen den Sendebefehlen gelesen; bei langsamem
+    Rechner (Akku) liefen die Puffer ueber und seltene Frames (0x261-0x266) fehlten bis zu 1 s."""
+
+    def __init__(self, dev=None):
+        import collections
+        import threading
+        if dev is None:
+            dev = self._open()
+        self.dev = dev
+        self.queue = collections.deque(maxlen=50000)
+        self.error = None
+        self.stats = {'rx': 0, 'overflow': 0}
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._rx_loop, daemon=True)
+        self._thread.start()
+
+    def _open(self):
         import libusb_package
         from gs_usb.gs_usb import GsUsb
         from gs_usb.constants import GS_CAN_MODE_HW_TIMESTAMP
@@ -269,50 +291,71 @@ class GsUsbBus:
         if len(devices) != 1:
             raise StopError(f'Genau ein candleLight-Adapter erforderlich, gefunden: {len(devices)}')
         self.raw = devices[0]
-        self.dev = GsUsb(self.raw)
-        if not self.dev.set_bitrate(1_000_000):
+        dev = GsUsb(self.raw)
+        if not dev.set_bitrate(1_000_000):
             raise StopError('CAN-Bitrate konnte nicht gesetzt werden.')
-        self.dev.start(GS_CAN_MODE_HW_TIMESTAMP)
+        dev.start(GS_CAN_MODE_HW_TIMESTAMP)
+        return dev
+
+    def _rx_loop(self):
+        from gs_usb.gs_usb_frame import GsUsbFrame, GS_USB_NONE_ECHO_ID
+        while not self._stop.is_set():
+            frame = GsUsbFrame()
+            try:
+                if not self.dev.read(frame, timeout_ms=5):
+                    continue
+            except Exception as exc:          # USB-Fehler beim Lesen
+                if self._stop.is_set():
+                    return
+                self.error = f'USB-Lesefehler: {exc}'
+                return
+            if frame.is_error_frame:
+                self.error = 'CAN-Fehlerframe empfangen.'
+                continue
+            if (frame.echo_id != GS_USB_NONE_ECHO_ID or frame.is_extended_id
+                    or frame.is_remote_frame or frame.can_dlc != 8):
+                continue
+            if len(self.queue) == self.queue.maxlen:
+                self.stats['overflow'] += 1
+            self.queue.append((frame.arbitration_id, bytes(frame.data[:8])))
+            self.stats['rx'] += 1
 
     def recv(self, timeout_ms):
-        from gs_usb.gs_usb_frame import GsUsbFrame, GS_USB_NONE_ECHO_ID
-        frame = GsUsbFrame()
-        if not self.dev.read(frame, timeout_ms=timeout_ms):
-            return None
-        if frame.is_error_frame:
-            raise StopError('CAN-Fehlerframe empfangen.')
-        if (frame.echo_id != GS_USB_NONE_ECHO_ID or frame.is_extended_id
-                or frame.is_remote_frame or frame.can_dlc != 8):
-            return None
-        return frame.arbitration_id, bytes(frame.data[:8])
+        if self.error:
+            raise StopError(self.error)
+        deadline = time.monotonic() + timeout_ms / 1000
+        while True:
+            try:
+                return self.queue.popleft()
+            except IndexError:
+                if time.monotonic() >= deadline:
+                    return None
+                time.sleep(0.0005)
 
     def send(self, can_id, data):
         import usb.core
         from gs_usb.gs_usb_frame import GsUsbFrame
         frame = GsUsbFrame(can_id=can_id, data=list(data))
+        last = None
         for attempt in range(5):
             try:
                 self.dev.send(frame)
                 return
             except usb.core.USBError as exc:
                 last = exc
-                # Empfangspuffer leeren (Echo-Frames), dann erneut senden
-                deadline = time.monotonic() + 0.05
-                while time.monotonic() < deadline:
-                    try:
-                        self.recv(timeout_ms=5)
-                    except StopError:
-                        raise
-                    except Exception:
-                        pass
+                time.sleep(0.01)
         raise StopError(f'USB-Senden fehlgeschlagen: {last}')
 
     def close(self):
-        import usb.util
+        self._stop.set()
+        self._thread.join(timeout=1.0)
         try:
             self.dev.stop()
         finally:
-            usb.util.dispose_resources(self.raw)
+            raw = getattr(self, 'raw', None)
+            if raw is not None:
+                import usb.util
+                usb.util.dispose_resources(raw)
 
 
 def save(report):
