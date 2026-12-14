@@ -288,3 +288,96 @@ def plan_pick(cube, cal, plane, others=()):
     if any(blocked(cube, cube['drehung_grad'] + 90 * k, others) for k in range(2)):
         return {'fehler': 'Nachbarwuerfel zu nah (spaeter nochmal)'}
     return {'fehler': 'nicht erreichbar (auch gekippt bis 40 Grad)'}
+
+
+# ---------------------------------------------------------------- Meilenstein 4: beliebige Objekte
+MAX_WIDTH = 0.050          # Greifer oeffnet 70 mm; mit 10 mm Luft je Seite
+MIN_HEIGHT = 0.015         # Fingerspitzen stehen 8-10 mm ueber dem Brett
+MAX_HEIGHT = 0.090         # hoeher ist kein Teil aus dem Objektsatz (z. B. Hand/Arm im Bild)
+INTRUSION_HEIGHT = 0.10    # so etwas im Arbeitsbereich -> warten, nicht greifen
+TOP_GRIP = 0.012           # bei hohen Teilen: TCP so weit unter der Oberkante
+
+
+def blocked_obj(obj, yaw_deg, others, open_m, margin=0.004):
+    """Trifft der Greifer (geoeffnete Backen samt Fingern, Draufsicht als Rechteck) ein Nachbarteil?"""
+    import cv2
+    grip = ((obj['x'] * 1000, obj['y'] * 1000), ((open_m + 0.024) * 1000, 30.0), float(yaw_deg))
+    for o in others:
+        rect = ((o['x'] * 1000, o['y'] * 1000), ((o['laenge'] + 2 * margin) * 1000, (o['breite'] + 2 * margin) * 1000),
+                float(o['drehung_grad']))
+        if cv2.rotatedRectangleIntersection(grip, rect)[0] != cv2.INTERSECT_NONE:
+            return True
+    return False
+
+
+def plan_grasp(obj, cal, plane, others=()):
+    """Wie plan_pick, aber fuer Objekte mit gemessener Grundflaeche (Laenge x Breite) und Hoehe.
+    Die Backen schliessen quer zur langen Seite; bei kompakten/runden Teilen sind alle 4 Richtungen erlaubt."""
+    off = cal['off']
+    W, L, H = obj['breite'], obj['laenge'], obj['hoehe']
+    if W > MAX_WIDTH:
+        return {'fehler': f'zu breit ({W * 1000:.0f} mm, max. {MAX_WIDTH * 1000:.0f})'}
+    if H < MIN_HEIGHT:
+        return {'fehler': f'zu flach ({H * 1000:.0f} mm, min. {MIN_HEIGHT * 1000:.0f})'}
+    if H > MAX_HEIGHT:
+        return {'fehler': f'zu hoch ({H * 1000:.0f} mm): kein Teil, evtl. Hand/Arm im Bild'}
+    open_m = min(0.070, W + 0.025)
+    radial = math.degrees(math.atan2(obj['y'], obj['x']))
+    across = obj['drehung_grad'] + 90                    # Schliessrichtung quer zur langen Seite
+    ks = (0, 2) if L > 1.25 * W else (0, 1, 2, 3)
+    hub = np.radians(HUB)
+    for tilt in TILTS:
+        cands = []
+        for k in ks:
+            yaw = across + 90 * k
+            if blocked_obj(obj, yaw, others, open_m):
+                continue
+            # Kipprichtung: entlang der Flaeche quer zu den Backen (Backen bleiben waagerecht) oder genau nach aussen
+            for tdir in ((yaw - 90, yaw + 90, radial) if tilt else (0,)):
+                dev = abs((tdir - radial + 180) % 360 - 180)
+                if tilt and dev > 60:
+                    continue
+                cands.append((dev, yaw, tdir))
+        best = None
+        for _, yaw, tdir in sorted(cands):
+            R = orient_down(yaw, tilt, tdir)
+            gz = max(obj['brett_z'] + FINGER_BELOW_TCP * math.cos(math.radians(tilt)) + GRASP_CLEAR,
+                     obj['brett_z'] + H - TOP_GRIP)
+            grasp = np.array([obj['x'], obj['y'], gz])
+            line = []
+            for dz in np.linspace(PRE_ABOVE, 0.0, 6):
+                T = flange_for(grasp + [0, 0, dz], R)
+                q = None
+                if line:
+                    q = ik_cmd(T, line[-1] + off, off)
+                else:
+                    for sd in SEEDS:
+                        sd = sd.copy()
+                        sd[0] = math.atan2(grasp[1], grasp[0])
+                        q = ik_cmd(T, sd, off)
+                        if q is not None:
+                            break
+                if q is None:
+                    break
+                line.append(q)
+            if len(line) < 6:
+                continue
+            c_down = min(clearance(q, off, plane) for q in line)
+            if c_down < GRASP_CLEAR - 0.004:
+                continue
+            c_hub = path_clear(hub, line[0], off, plane)
+            if c_hub < 0.03:
+                continue
+            if best is None or abs(line[-1][5]) < abs(best['line'][-1][5]):
+                best = {'yaw': yaw, 'line': line, 'c_down': c_down, 'c_hub': c_hub, 'gz': gz, 'tdir': tdir}
+        if best is not None:
+            line = best['line']
+            deg = lambda qs: [[round(float(v), 3) for v in np.degrees(q)] for q in qs]
+            return {'yaw_grad': best['yaw'], 'kipp_grad': tilt, 'kipprichtung_grad': best['tdir'], 'greif_z': float(best['gz']),
+                    'oeffnen_mm': round(open_m * 1000), 'abstand_absenken_mm': round(best['c_down'] * 1000, 1),
+                    'abstand_anfahrt_cm': round(best['c_hub'] * 100, 1),
+                    'anfahren': deg([hub, line[0]]), 'absenken': deg(line), 'anheben': deg(line[::-1]),
+                    'zurueck': deg([line[0], hub])}
+    if any(blocked_obj(obj, across + 90 * k, others, open_m) for k in ks):
+        return {'fehler': 'Nachbar zu nah (spaeter nochmal)'}
+    return {'fehler': 'nicht erreichbar (auch gekippt bis 40 Grad)'}

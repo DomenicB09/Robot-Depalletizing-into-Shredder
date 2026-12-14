@@ -78,14 +78,24 @@ def overlay(path, color, cubes, cal, target=None, plan=None):
 
     for i, c in enumerate(cubes):
         u, v = proj([[c['x'], c['y'], c['oben_z']]])[0]
-        col = (0, 200, 0) if c is target else (255, 255, 255)
-        cv2.circle(img, (u, v), 22, col, 2, cv2.LINE_AA)
-        txt = f"{i + 1} {c['farbe']} x{c['x'] * 100:.1f} y{c['y'] * 100:+.1f} h{c['hoehe'] * 1000:.0f}mm"
+        col = (0, 200, 0) if c is target else ((80, 80, 255) if c.get('grund') else (255, 255, 255))
+        if 'laenge' in c:                    # Objekt: gemessene Grundflaeche als Rechteck
+            a = math.radians(c['drehung_grad'])
+            ua, va = np.array([math.cos(a), math.sin(a), 0]), np.array([-math.sin(a), math.cos(a), 0])
+            p = np.array([c['x'], c['y'], c['oben_z']])
+            hl, hw = c['laenge'] / 2, c['breite'] / 2
+            cv2.polylines(img, [proj([p + ua * hl + va * hw, p - ua * hl + va * hw, p - ua * hl - va * hw, p + ua * hl - va * hw])],
+                          True, col, 2, cv2.LINE_AA)
+        else:
+            cv2.circle(img, (u, v), 22, col, 2, cv2.LINE_AA)
+        txt = f"{i + 1} {c['farbe']} x{c['x'] * 100:.1f} y{c['y'] * 100:+.1f}" + ('' if 'laenge' in c else f" h{c['hoehe'] * 1000:.0f}mm")
+        if c.get('grund'):
+            txt += f" ({c['grund']})"
         cv2.putText(img, txt, (u + 26, v + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 4, cv2.LINE_AA)
         cv2.putText(img, txt, (u + 26, v + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, col, 1, cv2.LINE_AA)
     if target is not None and plan and 'yaw_grad' in plan:
         a = math.radians(plan['yaw_grad'])
-        d = np.array([math.cos(a), math.sin(a), 0]) * 0.03
+        d = np.array([math.cos(a), math.sin(a), 0]) * (plan.get('oeffnen_mm', 60) / 2000)
         p0 = np.array([target['x'], target['y'], target['oben_z']])
         e = proj([p0 - d, p0 + d])
         cv2.line(img, tuple(e[0]), tuple(e[1]), (0, 200, 0), 3, cv2.LINE_AA)   # Schliessrichtung der Backen
@@ -101,8 +111,25 @@ def look(cam, cal, args, log, tag, skip=(), on_detect=None, plan_all=False):
     t0 = time.perf_counter()
     color, depth = cam.snapshot(args.frames)
     t1 = time.perf_counter()
-    cubes, plane = sc.detect(cal, color, depth)
+    import objekte as ob
+    intrusion = []
+    if args.objekte:
+        cubes, plane = ob.detect_objects(cal, color, depth)
+        intrusion = [o for o in cubes if o['hoehe'] > sc.INTRUSION_HEIGHT]
+        for o in cubes:                     # Beschriftung wie bei den Wuerfeln
+            o['farbe'] = f"{o['form']} {o['laenge'] * 1000:.0f}x{o['breite'] * 1000:.0f}x{o['hoehe'] * 1000:.0f}"
+            o['oben_z'] = o['brett_z'] + o['hoehe']
+    else:
+        cubes, plane = sc.detect(cal, color, depth)
+        intrusion = [o for o in ob.detect_objects(cal, color, depth)[0] if o['hoehe'] > sc.INTRUSION_HEIGHT]
     t2 = time.perf_counter()
+    if intrusion:                           # Hand/Arm/Gegenstand im Arbeitsbereich: nichts planen
+        o = max(intrusion, key=lambda q: q['hoehe'])
+        log(f"STOERUNG: etwas {o['hoehe'] * 100:.0f} cm Hohes bei x {o['x'] * 100:.0f} / y {o['y'] * 100:+.0f} cm im Arbeitsbereich "
+            f"(Person?). Es wird nicht gegriffen.")
+        OUT.mkdir(exist_ok=True)
+        overlay(OUT / f'{tag}_stoerung.jpg', color, cubes, cal)
+        return None, plane, None, None
     if on_detect is not None:
         on_detect(cubes)                   # z. B. vorigen Griff bestaetigen, bevor neu geplant wird
     plans = []
@@ -117,12 +144,13 @@ def look(cam, cal, args, log, tag, skip=(), on_detect=None, plan_all=False):
         if target is not None and not plan_all:      # Planen kostet ~1-5 s je Wuerfel: nur bis zum ersten greifbaren
             plans.append({'fehler': None})
             continue
-        p = sc.plan_pick(c, cal, plane, [o for o in cubes if o is not c])
+        others = [o for o in cubes if o is not c]
+        p = sc.plan_grasp(c, cal, plane, others) if args.objekte else sc.plan_pick(c, cal, plane, others)
         plans.append(p)
         if target is None and 'fehler' not in p:
             target, tplan = c, p
     t3 = time.perf_counter()
-    log(f"Kamera: {len(cubes)} Wuerfel (Aufnahme {t1 - t0:.1f} s, Erkennung {t2 - t1:.1f} s, Planung {t3 - t2:.1f} s), "
+    log(f"Kamera: {len(cubes)} {'Objekte' if args.objekte else 'Wuerfel'} (Aufnahme {t1 - t0:.1f} s, Erkennung {t2 - t1:.1f} s, Planung {t3 - t2:.1f} s), "
         f"Brett {plane[2] * 1000:+.1f} mm + Neigung "
         f"{math.degrees(math.atan(plane[0])):.2f}/{math.degrees(math.atan(plane[1])):.2f} Grad")
     for i, (c, p) in enumerate(zip(cubes, plans)):
@@ -197,28 +225,39 @@ def run(r, cam, cal, args, report, log=print):
         tag = datetime.now().strftime('%Y%m%d_%H%M%S')
         t0 = r.clock()
         cubes, plane, target, plan = look(cam, cal, args, log, tag, skip, confirm)
+        waited = 0
+        while cubes is None:           # Stoerung: Arm haelt still, alle 2 s neu schauen, max. 60 s
+            resync(r)
+            if waited >= 60 or STOP_FILE.exists():
+                raise gz.StopError('Arbeitsbereich nicht frei (Person/Gegenstand im Kamerabild).')
+            r.read_for(2.0)
+            waited += 2
+            cubes, plane, target, plan = look(cam, cal, args, log, tag + f'_w{waited}', skip, confirm)
         t_plan = r.clock() - t0
         resync(r)                      # waehrend Kamera/Planung wurde nicht gelesen
         if target is None:
-            log('Kein greifbarer Wuerfel (mehr).')
+            log('Kein greifbares Teil (mehr).')
             if cubes:                      # Gruende fuer die restlichen Wuerfel festhalten
                 look(cam, cal, args, log, tag + '_rest', skip, plan_all=True)
                 resync(r)
             break
-        log(f"=== Wuerfel {target['farbe']} bei x {target['x'] * 100:.1f} / y {target['y'] * 100:+.1f} cm, "
+        log(f"=== {'Objekt' if args.objekte else 'Wuerfel'} {target['farbe']} bei x {target['x'] * 100:.1f} / y {target['y'] * 100:+.1f} cm, "
             f"Backen {plan['yaw_grad']:+.0f} Grad, gekippt {plan['kipp_grad']} Grad, "
             f"Fingerspitzen {plan['abstand_absenken_mm']:.0f} mm ueber dem Brett ===")
-        zh.grip(r, args, report, 'auf', round(sc.OPEN_MM * 1000), log)
+        open_mm = plan.get('oeffnen_mm', sc.OPEN_MM)
+        zh.grip(r, args, report, 'auf', round(open_mm * 1000), log)
         mt.move(r, args, stats, report, 'Zwischenpose', sc.HUB, log)     # von Ausgangs- oder Ablagepose
         zh.play(r, args, stats, report, 'Anfahren', to_mdeg(plan['anfahren']), log)
         zh.play(r, args, stats, report, 'Absenken', to_mdeg(plan['absenken']), log)
-        meas = zh.grip(r, args, report, 'zu', round(sc.CLOSE_MM * 1000), log)
+        close_mm = 5.0 if args.objekte else sc.CLOSE_MM                  # Holz gibt nicht nach: Greifer stoppt am Teil
+        meas = zh.grip(r, args, report, 'zu', round(close_mm * 1000), log)
         zh.play(r, args, stats, report, 'Anheben', to_mdeg(plan['anheben']), log)
         zh.play(r, args, stats, report, 'Zurueck', to_mdeg(plan['zurueck']), log)
-        got = args.no_gripper or (meas is not None and meas >= sc.MIN_GRIP_MM)
+        min_mm = max(6.0, 0.5 * target['breite'] * 1000) if args.objekte else sc.MIN_GRIP_MM
+        got = args.no_gripper or (meas is not None and meas >= min_mm)
         if got:
             mt.move(r, args, stats, report, 'Ablage links', sc.DROP, log)
-            zh.grip(r, args, report, 'loslassen', round(sc.OPEN_MM * 1000), log)
+            zh.grip(r, args, report, 'loslassen', round(open_mm * 1000), log)
             # naechstes Kamerabild direkt aus der Ablagepose (Arm steht links, ausserhalb des Bildes)
         else:
             mt.move(r, args, stats, report, 'Ablage links (leer)', sc.DROP, log)
@@ -240,8 +279,9 @@ def run(r, cam, cal, args, report, log=print):
                 log('Drei Fehlgriffe in Folge: Abbruch, Bilder in stufe2/ pruefen.')
                 break
     if pending is not None:                       # letzten Griff noch mit der Kamera pruefen
-        cubes = look(cam, cal, args, log, datetime.now().strftime('%Y%m%d_%H%M%S') + '_ende', skip, confirm, plan_all=True)[0]
+        cubes = look(cam, cal, args, log, datetime.now().strftime('%Y%m%d_%H%M%S') + '_ende', skip, confirm, plan_all=True)[0] or []
         resync(r)
+    cubes = cubes or []
     report['uebrig'] = [{'farbe': c['farbe'], 'x': c['x'], 'y': c['y'], 'grund': c.get('grund')} for c in cubes]
     report['dauer_lauf_s'] = round(r.clock() - t_run, 1)
     resync(r)                          # sicher frische Rueckmeldungen vor den letzten Fahrten
@@ -257,18 +297,18 @@ def run(r, cam, cal, args, report, log=print):
 
 def write_testreihe(report, args, log=print):
     """Ergebnis eines Laufs als Tabelle: stufe2/testreihe/lauf_N.md + Zeilen in testreihe.csv."""
-    d = OUT / 'testreihe'
+    d = OUT / ('testreihe_m4' if args.objekte else 'testreihe')
     d.mkdir(parents=True, exist_ok=True)
     n = len(list(d.glob('lauf_*.md'))) + 1
     rows = report.get('wuerfel', [])
     ok = sum(w['status'] == 'abgelegt' and w.get('kamera') == 'weg' for w in rows)
     tries = len(rows)
     rest = report.get('uebrig', [])
-    lines = [f"# Stufe 2 Testlauf {n} ({report['time_utc'][:16].replace('T', ' ')} UTC)", '',
+    lines = [f"# {'Meilenstein 4' if args.objekte else 'Stufe 2'} Testlauf {n} ({report['time_utc'][:16].replace('T', ' ')} UTC)", '',
              f"Geschwindigkeit {args.vel} Grad/s, MOVE_J {args.speed} %, Greiferzeit {args.grip_time} s. "
              f"Laufzeit {report.get('dauer_lauf_s', 0):.0f} s." + (f" ABBRUCH: {report['error']}" if report.get('error') else ''), '',
              f"**Erfolgreich abgelegt: {ok} von {tries} Greifversuchen**, nicht versucht: {len(rest)}", '',
-             '| Nr | Farbe | x [cm] | y [cm] | Drehung [Grad] | gekippt [Grad] | Greifer [mm] | Ergebnis | Kamera danach | Dauer [s] | davon Kamera+Planung [s] |',
+             '| Nr | Objekt | x [cm] | y [cm] | Drehung [Grad] | gekippt [Grad] | Greifer [mm] | Ergebnis | Kamera danach | Dauer [s] | davon Kamera+Planung [s] |',
              '|---|---|---|---|---|---|---|---|---|---|---|']
     for i, w in enumerate(rows, 1):
         lines.append(f"| {i} | {w['farbe']} | {w['x'] * 100:.1f} | {w['y'] * 100:+.1f} | {w['drehung_grad']:+.0f} | {w['kipp_grad']} | "
@@ -286,7 +326,7 @@ def write_testreihe(report, args, log=print):
                     f"{w['greifer_mm']};{w['status']};{w.get('kamera', '')};{w['dauer_s']};{args.vel};{args.speed}\n")
         for c in rest:
             f.write(f"{n};-;{c['farbe']};{c['x'] * 100:.1f};{c['y'] * 100:.1f};;;;nicht versucht: {c['grund'] or 'Lauf angehalten'};;;{args.vel};{args.speed}\n")
-    log(f'Testreihe: Lauf {n} -> stufe2/testreihe/lauf_{n}.md ({ok} von {tries} erfolgreich)')
+    log(f'Testreihe: Lauf {n} -> stufe2/{d.name}/lauf_{n}.md ({ok} von {tries} erfolgreich)')
 
 
 def parse(argv=None):
@@ -304,6 +344,7 @@ def parse(argv=None):
     ap.add_argument('--effort', type=float, default=1.0)
     ap.add_argument('--no-gripper', action='store_true')
     ap.add_argument('--stay', action='store_true')
+    ap.add_argument('--objekte', action='store_true', help='Meilenstein 4: beliebige Objekte ueber das Tiefenbild (statt farbiger Wuerfel)')
     ap.add_argument('--testreihe', action='store_true', help='Ergebnis als Lauf der Testreihe festhalten (stufe2/testreihe/)')
     a = ap.parse_args(argv)
     a.vel = max(1.0, min(20.0, a.vel))
