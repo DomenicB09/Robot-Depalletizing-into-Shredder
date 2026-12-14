@@ -31,11 +31,42 @@ def detect_objects(cal, color_rgb, depth_m, area=(0.12, 0.60, -0.45, 0.45)):
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((11, 11), np.uint8))   # Ring/Hohlteile zusammenhalten
     n, lab, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    # Teile, die fast aneinanderliegen (z. B. die zwei Haelften einer Klebebandrolle), zusammenfassen
+    groups = {i: i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] >= MIN_PX}
+    rects, low, pts = {}, {}, {}
+    for i in groups:
+        P = B[lab == i]
+        P = P[~np.isnan(P[:, 2])]
+        pts[i] = P[:, :2]
+        rects[i] = cv2.minAreaRect((P[:, :2] * 1000).astype(np.float32))
+        hh = P[:, 2] - (plane[0] * P[:, 0] + plane[1] * P[:, 1] + plane[2])
+        low[i] = np.percentile(hh, 95) < 0.02
+
+    def root(i):
+        while groups[i] != i:
+            i = groups[i]
+        return i
+    ids = list(groups)
+    for a in range(len(ids)):
+        for b in range(a + 1, len(ids)):
+            ia, ib = ids[a], ids[b]
+            (ca, sa, aa), (cb, sb, ab) = rects[ia], rects[ib]
+            grow = 20 if (low[ia] and low[ib]) else 6              # flache Teile (Ring-Haelften): bis 2 cm Luck
+            ra = (ca, (sa[0] + grow, sa[1] + grow), aa)
+            rb = (cb, (sb[0] + grow, sb[1] + grow), ab)
+            if cv2.rotatedRectangleIntersection(ra, rb)[0] == cv2.INTERSECT_NONE:
+                continue
+            if grow > 6:                                          # nur, wenn das Ganze greifbar schmal bleibt
+                both = np.vstack([pts[ia], pts[ib]]) * 1000
+                if min(cv2.minAreaRect(both.astype(np.float32))[1]) > 66:
+                    continue
+            groups[root(ib)] = root(ia)
+    merged = {}
+    for i in ids:
+        merged.setdefault(root(i), []).append(i)
     objs = []
-    for i in range(1, n):
-        if stats[i, cv2.CC_STAT_AREA] < MIN_PX:
-            continue
-        m = lab == i
+    for members in merged.values():
+        m = np.isin(lab, members)
         P = B[m]
         h = hmap[m]
         ok = ~np.isnan(h)

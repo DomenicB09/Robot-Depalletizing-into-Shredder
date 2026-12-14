@@ -291,10 +291,12 @@ def plan_pick(cube, cal, plane, others=()):
 
 
 # ---------------------------------------------------------------- Meilenstein 4: beliebige Objekte
-MAX_WIDTH = 0.050          # Greifer oeffnet 70 mm; mit 10 mm Luft je Seite
-MIN_HEIGHT = 0.015         # Fingerspitzen stehen 8-10 mm ueber dem Brett
-MAX_HEIGHT = 0.090         # hoeher ist kein Teil aus dem Objektsatz (z. B. Hand/Arm im Bild)
-INTRUSION_HEIGHT = 0.10    # so etwas im Arbeitsbereich -> warten, nicht greifen
+MAX_WIDTH = 0.066          # gemessene Breite; Tiefenbild schaetzt 5-10 mm zu breit, Greifer oeffnet max. 70 mm
+MIN_HEIGHT = 0.010         # flache Teile: Fingerspitzen gehen bis 4 mm ueber das Brett
+FLAT = 0.018               # darunter gilt ein Teil als flach
+FLAT_CLEAR = 0.004
+MAX_HEIGHT = 0.150         # hoeher ist kein Teil aus dem Objektsatz (z. B. Hand/Arm im Bild)
+INTRUSION_HEIGHT = 0.16    # so etwas im Arbeitsbereich -> warten, nicht greifen
 TOP_GRIP = 0.012           # bei hohen Teilen: TCP so weit unter der Oberkante
 
 
@@ -322,6 +324,7 @@ def plan_grasp(obj, cal, plane, others=()):
     if H > MAX_HEIGHT:
         return {'fehler': f'zu hoch ({H * 1000:.0f} mm): kein Teil, evtl. Hand/Arm im Bild'}
     open_m = min(0.070, W + 0.025)
+    clear = FLAT_CLEAR if H < FLAT else GRASP_CLEAR
     radial = math.degrees(math.atan2(obj['y'], obj['x']))
     across = obj['drehung_grad'] + 90                    # Schliessrichtung quer zur langen Seite
     ks = (0, 2) if L > 1.25 * W else (0, 1, 2, 3)
@@ -341,7 +344,7 @@ def plan_grasp(obj, cal, plane, others=()):
         best = None
         for _, yaw, tdir in sorted(cands):
             R = orient_down(yaw, tilt, tdir)
-            gz = max(obj['brett_z'] + FINGER_BELOW_TCP * math.cos(math.radians(tilt)) + GRASP_CLEAR,
+            gz = max(obj['brett_z'] + FINGER_BELOW_TCP * math.cos(math.radians(tilt)) + clear,
                      obj['brett_z'] + H - TOP_GRIP)
             grasp = np.array([obj['x'], obj['y'], gz])
             line = []
@@ -363,7 +366,7 @@ def plan_grasp(obj, cal, plane, others=()):
             if len(line) < 6:
                 continue
             c_down = min(clearance(q, off, plane) for q in line)
-            if c_down < GRASP_CLEAR - 0.004:
+            if c_down < clear - (0.002 if clear < GRASP_CLEAR else 0.004):
                 continue
             c_hub = path_clear(hub, line[0], off, plane)
             if c_hub < 0.03:
