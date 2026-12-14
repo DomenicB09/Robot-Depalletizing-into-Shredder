@@ -19,3 +19,8 @@ Messung 14.12. (D435IF, `tools/kamera/messung_20261214_info.json`): Kamera 0,734
   senkrecht oder bis 10-20 Grad gekippt greifen, links (J1 +90) fallen lassen. Jede Bahn gegen die gemessene Brettebene geprueft.
 - Erster echter Lauf: rot (senkrecht), gelb und gruen (10 Grad gekippt) gegriffen und abgelegt, 3 von 3;
   blau bei 50 cm ausserhalb der sicheren Reichweite und korrekt uebersprungen.
+
+## Meilenstein 3, Testreihe (14.12.2026, 20 Uhr)
+- 4 Laeufe x 8 Wuerfel, 16 Grad/s: 32 von 32 gegriffen und abgelegt (95-%-Bereich 89-100 %), 27 s je Wuerfel.
+- Auswertung: `ergebnisse/stufe2_testreihe_20261214/auswertung_testreihe_20261214.md`.
+- Optimierung: Planung 10-20x schneller (analytische Jacobi-Matrix), nur naechster Wuerfel geplant, Bild aus der Ablagepose.

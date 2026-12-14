@@ -23,5 +23,5 @@ class Bus:
     def close(s): pass
 gz.GsUsbBus=Bus
 orig=gz.Robot; gz.Robot=lambda bus: orig(bus, clock=c)
-code=s2.main(['--execute','--vel','10','--max-tracking','30','--grip-time','0.5'])
+code=s2.main(['--execute','--cubes','10','--vel','16','--speed','48','--max-tracking','30','--grip-time','0.8','--testreihe'])
 print('code',code,'sim',round(c.t),'s')

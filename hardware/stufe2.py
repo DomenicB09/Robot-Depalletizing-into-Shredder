@@ -42,20 +42,24 @@ class Camera:
         for _ in range(30):
             self.pipe.wait_for_frames(5000)
 
-    def snapshot(self, n=10):
-        depths, color = [], None
-        for _ in range(n):
+    def snapshot(self, n=5):
+        """Mittel der gueltigen Tiefenwerte aus n Bildern (schneller als Median, Ausreisser selten)."""
+        acc = cnt = color = None
+        got = 0
+        while got < n:
             fs = self.align.process(self.pipe.wait_for_frames(5000))
             d, c = fs.get_depth_frame(), fs.get_color_frame()
-            if d and c:
-                depths.append(np.asanyarray(d.get_data()).astype(np.float32) * self.scale)
-                color = np.asanyarray(c.get_data()).copy()
-        import warnings
-        st = np.stack(depths)
-        st[st == 0] = np.nan
-        with warnings.catch_warnings():
-            warnings.simplefilter('ignore', RuntimeWarning)       # Pixel ohne Tiefe in allen Bildern
-            depth = np.nan_to_num(np.nanmedian(st, axis=0), nan=0.0)
+            if not d or not c:
+                continue
+            z = np.asanyarray(d.get_data())
+            if acc is None:
+                acc = np.zeros(z.shape, np.float32)
+                cnt = np.zeros(z.shape, np.uint8)
+            acc += z
+            cnt += z > 0
+            color = np.asanyarray(c.get_data()).copy()
+            got += 1
+        depth = np.where(cnt > 0, acc / np.maximum(cnt, 1), 0.0) * self.scale
         return color, depth
 
     def close(self):
@@ -88,24 +92,44 @@ def overlay(path, color, cubes, cal, target=None, plan=None):
     cv2.imwrite(str(path), img, [cv2.IMWRITE_JPEG_QUALITY, 90])
 
 
-def look(cam, cal, args, log, tag):
+def near(a, b, d=0.015):
+    return math.hypot(a['x'] - b['x'], a['y'] - b['y']) < d
+
+
+def look(cam, cal, args, log, tag, skip=(), on_detect=None, plan_all=False):
+    import time
+    t0 = time.perf_counter()
     color, depth = cam.snapshot(args.frames)
+    t1 = time.perf_counter()
     cubes, plane = sc.detect(cal, color, depth)
+    t2 = time.perf_counter()
+    if on_detect is not None:
+        on_detect(cubes)                   # z. B. vorigen Griff bestaetigen, bevor neu geplant wird
     plans = []
     target = tplan = None
     for c in cubes:
         if args.farbe and c['farbe'] != args.farbe:
             plans.append({'fehler': 'andere Farbe'})
             continue
-        p = sc.plan_pick(c, cal, plane)
+        if any(near(c, s) for s in skip):
+            plans.append({'fehler': 'nach 2 Fehlversuchen ausgelassen'})
+            continue
+        if target is not None and not plan_all:      # Planen kostet ~1-5 s je Wuerfel: nur bis zum ersten greifbaren
+            plans.append({'fehler': None})
+            continue
+        p = sc.plan_pick(c, cal, plane, [o for o in cubes if o is not c])
         plans.append(p)
         if target is None and 'fehler' not in p:
             target, tplan = c, p
-    log(f"Kamera: {len(cubes)} Wuerfel, Brett {plane[2] * 1000:+.1f} mm + Neigung "
+    t3 = time.perf_counter()
+    log(f"Kamera: {len(cubes)} Wuerfel (Aufnahme {t1 - t0:.1f} s, Erkennung {t2 - t1:.1f} s, Planung {t3 - t2:.1f} s), "
+        f"Brett {plane[2] * 1000:+.1f} mm + Neigung "
         f"{math.degrees(math.atan(plane[0])):.2f}/{math.degrees(math.atan(plane[1])):.2f} Grad")
     for i, (c, p) in enumerate(zip(cubes, plans)):
+        c['grund'] = p.get('fehler')
+        state = p.get('fehler') or ('greifbar' if 'fehler' not in p else 'noch nicht geplant')
         log(f"  {i + 1} {c['farbe']:<6} x {c['x'] * 100:5.1f} cm  y {c['y'] * 100:+5.1f} cm  Hoehe {c['hoehe'] * 1000:4.1f} mm  "
-            f"Drehung {c['drehung_grad']:+5.1f} Grad  -> {p.get('fehler') or 'greifbar'}")
+            f"Drehung {c['drehung_grad']:+5.1f} Grad  -> {state}")
     OUT.mkdir(exist_ok=True)
     overlay(OUT / f'{tag}.jpg', color, cubes, cal, target, tplan)
     return cubes, plane, target, tplan
@@ -139,25 +163,53 @@ def run(r, cam, cal, args, report, log=print):
     stats = mt.Stats()
     r.latch_faults = True
     cur = [round(a / 1000, 3) for a in gz.clamp_sdk(r.angles())]
+    if max(abs(c - d) for c, d in zip(cur, sc.DROP)) < 2.0:      # nach Abbruch in der Ablagepose
+        mt.move(r, args, stats, report, 'Zwischenpose', sc.HUB, log)
+        mt.move(r, args, stats, report, 'Ausgangspose', sc.HOME, log)
+        cur = list(sc.HOME)
     if max(abs(c - h) for c, h in zip(cur, sc.HOME)) > 1.0:
         mt.move(r, args, stats, report, 'Freifahren (J2/J3)', [cur[0], sc.HOME[1], sc.HOME[2], cur[3], cur[4], cur[5]], log)
         mt.move(r, args, stats, report, 'Ausgangspose', sc.HOME, log)
     report['wuerfel'] = []
-    for n in range(args.cubes):
+    fails, skip, pending, misses = [], [], None, 0
+    t_run = r.clock()
+
+    def confirm(cubes):
+        """Vorigen Griff mit dem neuen Kamerabild pruefen: liegt der Wuerfel noch da?"""
+        nonlocal pending
+        if pending is not None:
+            still = any(near(c, pending) for c in cubes)
+            pending['kamera'] = 'liegt noch' if still else 'weg'
+            if pending['status'] == 'abgelegt' and still:
+                pending['status'] = 'verloren (Greifer zu, Wuerfel liegt noch)'
+                fails.append(pending)
+                if sum(near(f, pending) for f in fails) >= 2:
+                    skip.append(pending)
+            pending = None
+
+    cubes = []
+    for n in range(args.cubes + 4):
+        if len([w for w in report['wuerfel'] if w['status'] == 'abgelegt']) >= args.cubes:
+            break
         if STOP_FILE.exists():
             log('Anhalten angefordert.')
             break
         tag = datetime.now().strftime('%Y%m%d_%H%M%S')
-        cubes, plane, target, plan = look(cam, cal, args, log, tag)
+        t0 = r.clock()
+        cubes, plane, target, plan = look(cam, cal, args, log, tag, skip, confirm)
+        t_plan = r.clock() - t0
         resync(r)                      # waehrend Kamera/Planung wurde nicht gelesen
         if target is None:
             log('Kein greifbarer Wuerfel (mehr).')
+            if cubes:                      # Gruende fuer die restlichen Wuerfel festhalten
+                look(cam, cal, args, log, tag + '_rest', skip, plan_all=True)
+                resync(r)
             break
         log(f"=== Wuerfel {target['farbe']} bei x {target['x'] * 100:.1f} / y {target['y'] * 100:+.1f} cm, "
             f"Backen {plan['yaw_grad']:+.0f} Grad, gekippt {plan['kipp_grad']} Grad, "
             f"Fingerspitzen {plan['abstand_absenken_mm']:.0f} mm ueber dem Brett ===")
         zh.grip(r, args, report, 'auf', round(sc.OPEN_MM * 1000), log)
-        mt.move(r, args, stats, report, 'Zwischenpose', sc.HUB, log)
+        mt.move(r, args, stats, report, 'Zwischenpose', sc.HUB, log)     # von Ausgangs- oder Ablagepose
         zh.play(r, args, stats, report, 'Anfahren', to_mdeg(plan['anfahren']), log)
         zh.play(r, args, stats, report, 'Absenken', to_mdeg(plan['absenken']), log)
         meas = zh.grip(r, args, report, 'zu', round(sc.CLOSE_MM * 1000), log)
@@ -167,18 +219,74 @@ def run(r, cam, cal, args, report, log=print):
         if got:
             mt.move(r, args, stats, report, 'Ablage links', sc.DROP, log)
             zh.grip(r, args, report, 'loslassen', round(sc.OPEN_MM * 1000), log)
+            # naechstes Kamerabild direkt aus der Ablagepose (Arm steht links, ausserhalb des Bildes)
+        else:
+            mt.move(r, args, stats, report, 'Ablage links (leer)', sc.DROP, log)
+        status = 'abgelegt' if got else 'verfehlt'
+        pending = {'farbe': target['farbe'], 'x': target['x'], 'y': target['y'], 'hoehe': target['hoehe'],
+                   'drehung_grad': target['drehung_grad'], 'kipp_grad': plan['kipp_grad'], 'greifer_mm': meas,
+                   'status': status, 'dauer_s': round(r.clock() - t0, 1), 'kamera_planung_s': round(t_plan, 1),
+                   'bild': f'{tag}.jpg'}
+        report['wuerfel'].append(pending)
+        log(f'=== {status} (Greifer {meas} mm, {pending["dauer_s"]:.0f} s) ===')
+        if got:
+            misses = 0
+        else:
+            misses += 1
+            fails.append(target)
+            if sum(near(f, target) for f in fails) >= 2:
+                skip.append(target)
+            if misses >= 3:
+                log('Drei Fehlgriffe in Folge: Abbruch, Bilder in stufe2/ pruefen.')
+                break
+    if pending is not None:                       # letzten Griff noch mit der Kamera pruefen
+        cubes = look(cam, cal, args, log, datetime.now().strftime('%Y%m%d_%H%M%S') + '_ende', skip, confirm, plan_all=True)[0]
+        resync(r)
+    report['uebrig'] = [{'farbe': c['farbe'], 'x': c['x'], 'y': c['y'], 'grund': c.get('grund')} for c in cubes]
+    report['dauer_lauf_s'] = round(r.clock() - t_run, 1)
+    resync(r)                          # sicher frische Rueckmeldungen vor den letzten Fahrten
+    cur = [a / 1000 for a in r.angles()]
+    if max(abs(c - h) for c, h in zip(cur, sc.HOME)) > 1.0:
+        if abs(cur[0] - sc.DROP[0]) < 1.0:
             mt.move(r, args, stats, report, 'Zwischenpose', sc.HUB, log)
         mt.move(r, args, stats, report, 'Ausgangspose', sc.HOME, log)
-        status = 'abgelegt' if got else 'verfehlt'
-        report['wuerfel'].append({'farbe': target['farbe'], 'x': target['x'], 'y': target['y'], 'hoehe': target['hoehe'],
-                                  'drehung_grad': target['drehung_grad'], 'kipp_grad': plan['kipp_grad'], 'greifer_mm': meas, 'status': status, 'bild': f'{tag}.jpg'})
-        log(f'=== {status} (Greifer {meas} mm) ===')
-        if not got:
-            log('Nichts gegriffen: Abbruch, Bild in stufe2/ pruefen.')
-            break
     if not args.stay:
         mt.move(r, args, stats, report, 'Zusammenfalten (Null)', [0, 0, 0, 0, 0, 0], log)
     report['completed'] = True
+
+
+def write_testreihe(report, args, log=print):
+    """Ergebnis eines Laufs als Tabelle: stufe2/testreihe/lauf_N.md + Zeilen in testreihe.csv."""
+    d = OUT / 'testreihe'
+    d.mkdir(parents=True, exist_ok=True)
+    n = len(list(d.glob('lauf_*.md'))) + 1
+    rows = report.get('wuerfel', [])
+    ok = sum(w['status'] == 'abgelegt' and w.get('kamera') == 'weg' for w in rows)
+    tries = len(rows)
+    rest = report.get('uebrig', [])
+    lines = [f"# Stufe 2 Testlauf {n} ({report['time_utc'][:16].replace('T', ' ')} UTC)", '',
+             f"Geschwindigkeit {args.vel} Grad/s, MOVE_J {args.speed} %, Greiferzeit {args.grip_time} s. "
+             f"Laufzeit {report.get('dauer_lauf_s', 0):.0f} s." + (f" ABBRUCH: {report['error']}" if report.get('error') else ''), '',
+             f"**Erfolgreich abgelegt: {ok} von {tries} Greifversuchen**, nicht versucht: {len(rest)}", '',
+             '| Nr | Farbe | x [cm] | y [cm] | Drehung [Grad] | gekippt [Grad] | Greifer [mm] | Ergebnis | Kamera danach | Dauer [s] | davon Kamera+Planung [s] |',
+             '|---|---|---|---|---|---|---|---|---|---|---|']
+    for i, w in enumerate(rows, 1):
+        lines.append(f"| {i} | {w['farbe']} | {w['x'] * 100:.1f} | {w['y'] * 100:+.1f} | {w['drehung_grad']:+.0f} | {w['kipp_grad']} | "
+                     f"{w['greifer_mm']} | {w['status']} | {w.get('kamera', '-')} | {w['dauer_s']:.0f} | {w.get('kamera_planung_s', 0):.0f} |")
+    for c in rest:
+        lines.append(f"| - | {c['farbe']} | {c['x'] * 100:.1f} | {c['y'] * 100:+.1f} | | | | nicht versucht: {c['grund'] or 'Lauf angehalten'} | | | |")
+    (d / f'lauf_{n}.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    csv = d / 'testreihe.csv'
+    new = not csv.exists()
+    with open(csv, 'a', encoding='utf-8') as f:
+        if new:
+            f.write('lauf;nr;farbe;x_cm;y_cm;drehung_grad;kipp_grad;greifer_mm;ergebnis;kamera;dauer_s;vel;speed\n')
+        for i, w in enumerate(rows, 1):
+            f.write(f"{n};{i};{w['farbe']};{w['x'] * 100:.1f};{w['y'] * 100:.1f};{w['drehung_grad']:.1f};{w['kipp_grad']};"
+                    f"{w['greifer_mm']};{w['status']};{w.get('kamera', '')};{w['dauer_s']};{args.vel};{args.speed}\n")
+        for c in rest:
+            f.write(f"{n};-;{c['farbe']};{c['x'] * 100:.1f};{c['y'] * 100:.1f};;;;nicht versucht: {c['grund'] or 'Lauf angehalten'};;;{args.vel};{args.speed}\n")
+    log(f'Testreihe: Lauf {n} -> stufe2/testreihe/lauf_{n}.md ({ok} von {tries} erfolgreich)')
 
 
 def parse(argv=None):
@@ -186,7 +294,7 @@ def parse(argv=None):
     ap.add_argument('--execute', action='store_true', help='Echter Arm (sonst nur Kamera + Planung)')
     ap.add_argument('--cubes', type=int, default=1, help='Anzahl Wuerfel (1-10)')
     ap.add_argument('--farbe', default=None, choices=['rot', 'gelb', 'gruen', 'blau'])
-    ap.add_argument('--frames', type=int, default=10)
+    ap.add_argument('--frames', type=int, default=5)
     ap.add_argument('--vel', type=float, default=10.0)
     ap.add_argument('--speed', type=int, default=30)
     ap.add_argument('--max-tracking', type=float, default=8.0)
@@ -196,6 +304,7 @@ def parse(argv=None):
     ap.add_argument('--effort', type=float, default=1.0)
     ap.add_argument('--no-gripper', action='store_true')
     ap.add_argument('--stay', action='store_true')
+    ap.add_argument('--testreihe', action='store_true', help='Ergebnis als Lauf der Testreihe festhalten (stufe2/testreihe/)')
     a = ap.parse_args(argv)
     a.vel = max(1.0, min(20.0, a.vel))
     a.speed = max(1, min(60, a.speed))
@@ -233,6 +342,11 @@ def main(argv=None):
             bus.close()
         if cam is not None:
             cam.close()
+        if args.execute and args.testreihe and report.get('wuerfel') is not None:
+            try:
+                write_testreihe(report, args)
+            except Exception as exc:          # Protokoll darf den Lauf nicht verlieren
+                print('Testreihe konnte nicht geschrieben werden:', exc)
         if args.execute:
             d = ROOT / 'reports-history'
             d.mkdir(exist_ok=True)

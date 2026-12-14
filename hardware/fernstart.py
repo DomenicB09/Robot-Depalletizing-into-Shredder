@@ -33,6 +33,7 @@ JOBS = {
     'stufe2_vorschau': PY + ['stufe2.py'],
     'stufe2_1':  PY + ['stufe2.py', '--execute', '--cubes', '1'],
     'stufe2_alle': PY + ['stufe2.py', '--execute', '--cubes', '10'],
+    'stufe2_test': PY + ['stufe2.py', '--execute', '--cubes', '10', '--vel', '16', '--speed', '48', '--grip-time', '0.8', '--testreihe'],
     'kamera_setup': PY + ['-m', 'pip', 'install', 'pyrealsense2==2.59.2.11152', 'numpy', 'opencv-python'],
 }
 # Optionen fuer 'ziel1' und 'pruef' als JSON in der Auftragsdatei, nur diese Schluessel und Bereiche

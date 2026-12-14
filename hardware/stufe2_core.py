@@ -108,8 +108,13 @@ def detect(cal, color_rgb, depth_m, area=(0.15, 0.62, -0.45, 0.45)):
     plane = coef
     zb = plane[0] * x + plane[1] * y + plane[2]
     mask = inside & (s > 0.35) & (v > 0.25) & (z - zb > 0.010)
-    lab, n = label(mask[::2, ::2])                       # halbe Aufloesung reicht
-    lab = np.repeat(np.repeat(lab, 2, 0), 2, 1)[:mask.shape[0], :mask.shape[1]] * mask
+    try:
+        import cv2
+        n, lab = cv2.connectedComponents(mask.astype(np.uint8), connectivity=4)
+        n -= 1
+    except ImportError:
+        lab, n = label(mask[::2, ::2])                   # halbe Aufloesung reicht
+        lab = np.repeat(np.repeat(lab, 2, 0), 2, 1)[:mask.shape[0], :mask.shape[1]] * mask
     cubes = []
     for i in range(1, n + 1):
         m = lab == i
@@ -208,7 +213,22 @@ def path_clear(qa, qb, off, plane, n=20):
 TILTS = (0, 10, 20, 30, 40)    # Greifer nach vorne kippen, wenn senkrecht nicht reicht
 
 
-def plan_pick(cube, cal, plane):
+NEIGHBOR_ALONG = 0.055       # Nachbar naeher als das an der Backenachse -> Finger koennten ihn treffen
+NEIGHBOR_ACROSS = 0.033
+
+
+def blocked(cube, yaw_deg, others):
+    a = math.radians(yaw_deg)
+    ax, ay = math.cos(a), math.sin(a)
+    for o in others:
+        dx, dy = o['x'] - cube['x'], o['y'] - cube['y']
+        along, across = abs(dx * ax + dy * ay), abs(-dx * ay + dy * ax)
+        if along < NEIGHBOR_ALONG and across < NEIGHBOR_ACROSS:
+            return True
+    return False
+
+
+def plan_pick(cube, cal, plane, others=()):
     """Gelenkbahnen fuer einen Wuerfel. Erst senkrecht, sonst zunehmend gekippt (Fingerspitzen nach aussen,
     Kipprichtung entlang einer Wuerfelflaeche, Backen schliessen waagerecht auf die anderen beiden Flaechen)."""
     off = cal['off']
@@ -223,6 +243,8 @@ def plan_pick(cube, cal, plane):
             tdir = yaw - 90                              # gekippt wird quer dazu, entlang einer Flaeche
             dev = abs((tdir - radial + 180) % 360 - 180)
             if tilt and dev > 50:                        # nur nach aussen kippen
+                continue
+            if blocked(cube, yaw, others):               # Finger wuerden einen Nachbarn treffen
                 continue
             cands.append((dev if tilt else 0, yaw, tdir))
         best = None
@@ -263,4 +285,6 @@ def plan_pick(cube, cal, plane):
                     'abstand_absenken_mm': round(best['c_down'] * 1000, 1), 'abstand_anfahrt_cm': round(best['c_hub'] * 100, 1),
                     'anfahren': deg([hub, line[0]]), 'absenken': deg(line), 'anheben': deg(line[::-1]),
                     'zurueck': deg([line[0], hub])}
+    if any(blocked(cube, cube['drehung_grad'] + 90 * k, others) for k in range(2)):
+        return {'fehler': 'Nachbarwuerfel zu nah (spaeter nochmal)'}
     return {'fehler': 'nicht erreichbar (auch gekippt bis 40 Grad)'}

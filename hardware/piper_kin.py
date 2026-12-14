@@ -42,22 +42,33 @@ def rot_err(R, Rd):
     return 0.5 * np.array([E[2, 1] - E[1, 2], E[0, 2] - E[2, 0], E[1, 0] - E[0, 1]])
 
 
-def ik(T_goal, q0, iters=300, tol=1e-5):
+def jacobian(Fs):
+    """Geometrische Jacobi-Matrix (modifizierte DH: Gelenk i dreht um z von Frame i)."""
+    pe = Fs[-1][:3, 3]
+    J = np.zeros((6, 6))
+    for i, F in enumerate(Fs):
+        z = F[:3, 2]
+        J[:3, i] = np.cross(z, pe - F[:3, 3])
+        J[3:, i] = z
+    return J
+
+
+def ik(T_goal, q0, iters=120, tol=1e-5):
     """Gedaempfte kleinste Quadrate auf den Flansch (link6). Gibt q oder None."""
     q = np.array(q0, float)
     lo = np.radians([l for l, _ in LIMITS_DEG]); hi = np.radians([h for _, h in LIMITS_DEG])
-    for _ in range(iters):
-        T = fk(q)
+    last = np.inf
+    for k in range(iters):
+        Fs = frames(q)
+        T = Fs[-1]
         e = np.concatenate([T_goal[:3, 3] - T[:3, 3], rot_err(T[:3, :3], T_goal[:3, :3])])
+        n = np.linalg.norm(e[:3]) + 0.05 * np.linalg.norm(e[3:])
         if np.linalg.norm(e[:3]) < tol and np.linalg.norm(e[3:]) < 1e-4:
             return q if np.all(q >= lo - 1e-6) and np.all(q <= hi + 1e-6) else None
-        J = np.zeros((6, 6)); h = 1e-6
-        for j in range(6):
-            dq = q.copy(); dq[j] += h
-            Tj = fk(dq)
-            J[:3, j] = (Tj[:3, 3] - T[:3, 3]) / h
-            J[3:, j] = rot_err(T[:3, :3], Tj[:3, :3]) / h
-        lam = 0.01
-        step = J.T @ np.linalg.solve(J @ J.T + lam * np.eye(6), e)
+        if k > 30 and n > 0.98 * last:      # kommt nicht mehr naeher (meist an einer Gelenkgrenze)
+            return None
+        last = min(last, n)
+        J = jacobian(Fs)
+        step = J.T @ np.linalg.solve(J @ J.T + 0.01 * np.eye(6), e)
         q = np.clip(q + step, lo, hi)
     return None
