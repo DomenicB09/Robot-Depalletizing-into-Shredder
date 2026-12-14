@@ -1,0 +1,68 @@
+{
+ "time_utc": "2026-12-14T18:10:31.105520+00:00",
+ "args": {
+  "execute": true,
+  "cubes": 1,
+  "farbe": null,
+  "frames": 10,
+  "vel": 10.0,
+  "speed": 30,
+  "max_tracking": 8.0,
+  "tolerance": 1.0,
+  "start_tol": 4.0,
+  "grip_time": 1.5,
+  "effort": 1.0,
+  "no_gripper": false,
+  "stay": false
+ },
+ "completed": false,
+ "segments": [
+  {
+   "name": "Freifahren (J2/J3)",
+   "goal_deg": [
+    0.0,
+    30,
+    -60,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "max_lag_deg": 1.23,
+   "final_deg": [
+    0.0,
+    29.99,
+    -60.02,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Ausgangspose",
+   "goal_deg": [
+    0,
+    30,
+    -60,
+    0,
+    0,
+    0
+   ],
+   "max_lag_deg": 0.02,
+   "final_deg": [
+    0.0,
+    29.99,
+    -60.02,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "gripper": [],
+ "wuerfel": [],
+ "error": "Fehlende/veraltete Rueckmeldungen: 0x2A1, 0x2A5, 0x2A6, 0x2A7, 0x261, 0x262, 0x263, 0x264, 0x265, 0x266",
+ "bus": {
+  "rx": 32565,
+  "overflow": 0
+ }
+}

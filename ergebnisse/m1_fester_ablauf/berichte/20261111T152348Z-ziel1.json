@@ -1,0 +1,803 @@
+{
+ "time_utc": "2026-11-11T15:21:36.965124+00:00",
+ "args": {
+  "execute": true,
+  "cubes": 10,
+  "start": 0,
+  "check_grasp": false,
+  "grasp_margin": 1.5,
+  "cube_mm": 40.0,
+  "on_miss": "stopp",
+  "trajectories": "C:\\Users\\Jonas\\Desktop\\robot-piper\\ziel1_trajectories.json",
+  "vel": 20.0,
+  "speed": 50,
+  "max_tracking": 8.0,
+  "tolerance": 1.0,
+  "start_tol": 4.0,
+  "grip_time": 0.8,
+  "no_gripper": false,
+  "close_mm": 40.0,
+  "effort": 1.0,
+  "check": null,
+  "hold": 20.0,
+  "stay": false
+ },
+ "completed": true,
+ "segments": [
+  {
+   "name": "Freifahren (J2/J3)",
+   "goal_deg": [
+    0.0,
+    30,
+    -60,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "max_lag_deg": 1.39,
+   "final_deg": [
+    0.0,
+    30.0,
+    -60.01,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Ausgangspose",
+   "goal_deg": [
+    0,
+    30,
+    -60,
+    0,
+    0,
+    0
+   ],
+   "max_lag_deg": 0.01,
+   "final_deg": [
+    0.0,
+    30.0,
+    -60.01,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "cube_00: anfahren",
+   "n_points": 67,
+   "weg_grad": 65.4,
+   "max_lag_deg": 1.06,
+   "end_error_deg": 0.06,
+   "final_deg": [
+    -27.43,
+    81.36,
+    -56.19,
+    2.52,
+    65.36,
+    -28.47
+   ]
+  },
+  {
+   "name": "cube_00: absenken",
+   "n_points": 10,
+   "weg_grad": 9.7,
+   "max_lag_deg": 0.52,
+   "end_error_deg": 0.04,
+   "final_deg": [
+    -27.43,
+    84.25,
+    -49.44,
+    2.79,
+    55.78,
+    -28.91
+   ]
+  },
+  {
+   "name": "cube_00: anheben + zum Eimer",
+   "n_points": 55,
+   "weg_grad": 55.1,
+   "max_lag_deg": 0.81,
+   "end_error_deg": 0.04,
+   "final_deg": [
+    0.07,
+    104.16,
+    -99.49,
+    0.0,
+    45.41,
+    0.0
+   ]
+  },
+  {
+   "name": "cube_01: anfahren",
+   "n_points": 50,
+   "weg_grad": 47.2,
+   "max_lag_deg": 0.78,
+   "end_error_deg": 0.08,
+   "final_deg": [
+    -14.54,
+    77.25,
+    -52.31,
+    1.36,
+    65.14,
+    -15.2
+   ]
+  },
+  {
+   "name": "cube_01: absenken",
+   "n_points": 10,
+   "weg_grad": 9.9,
+   "max_lag_deg": 0.64,
+   "end_error_deg": 0.09,
+   "final_deg": [
+    -14.54,
+    80.27,
+    -45.41,
+    1.53,
+    55.26,
+    -15.3
+   ]
+  },
+  {
+   "name": "cube_01: anheben + zum Eimer",
+   "n_points": 57,
+   "weg_grad": 57.3,
+   "max_lag_deg": 1.39,
+   "end_error_deg": 0.04,
+   "final_deg": [
+    0.0,
+    104.12,
+    -99.47,
+    0.0,
+    45.38,
+    0.0
+   ]
+  },
+  {
+   "name": "cube_02: anfahren",
+   "n_points": 50,
+   "weg_grad": 48.5,
+   "max_lag_deg": 1.19,
+   "end_error_deg": 0.11,
+   "final_deg": [
+    0.0,
+    75.8,
+    -51.13,
+    0.0,
+    65.18,
+    0.0
+   ]
+  },
+  {
+   "name": "cube_02: absenken",
+   "n_points": 10,
+   "weg_grad": 10.0,
+   "max_lag_deg": 0.57,
+   "end_error_deg": 0.03,
+   "final_deg": [
+    0.0,
+    78.83,
+    -44.06,
+    0.0,
+    55.25,
+    0.0
+   ]
+  },
+  {
+   "name": "cube_02: anheben + zum Eimer",
+   "n_points": 61,
+   "weg_grad": 60.9,
+   "max_lag_deg": 0.83,
+   "end_error_deg": 0.04,
+   "final_deg": [
+    0.0,
+    104.11,
+    -99.55,
+    0.0,
+    45.34,
+    0.0
+   ]
+  },
+  {
+   "name": "cube_03: anfahren",
+   "n_points": 49,
+   "weg_grad": 47.2,
+   "max_lag_deg": 0.84,
+   "end_error_deg": 0.06,
+   "final_deg": [
+    14.62,
+    77.34,
+    -52.35,
+    -1.43,
+    65.26,
+    15.04
+   ]
+  },
+  {
+   "name": "cube_03: absenken",
+   "n_points": 10,
+   "weg_grad": 9.9,
+   "max_lag_deg": 0.8,
+   "end_error_deg": 0.07,
+   "final_deg": [
+    14.62,
+    80.28,
+    -45.45,
+    -1.53,
+    55.27,
+    15.4
+   ]
+  },
+  {
+   "name": "cube_03: anheben + zum Eimer",
+   "n_points": 62,
+   "weg_grad": 61.8,
+   "max_lag_deg": 1.29,
+   "end_error_deg": 0.04,
+   "final_deg": [
+    -0.03,
+    104.13,
+    -99.49,
+    0.0,
+    45.41,
+    0.0
+   ]
+  },
+  {
+   "name": "cube_04: anfahren",
+   "n_points": 47,
+   "weg_grad": 45.3,
+   "max_lag_deg": 0.83,
+   "end_error_deg": 0.14,
+   "final_deg": [
+    27.38,
+    81.3,
+    -56.23,
+    -2.71,
+    65.34,
+    28.42
+   ]
+  },
+  {
+   "name": "cube_04: absenken",
+   "n_points": 10,
+   "weg_grad": 9.6,
+   "max_lag_deg": 0.53,
+   "end_error_deg": 0.06,
+   "final_deg": [
+    27.43,
+    84.24,
+    -49.45,
+    -2.73,
+    55.75,
+    28.93
+   ]
+  },
+  {
+   "name": "cube_04: anheben + zum Eimer",
+   "n_points": 56,
+   "weg_grad": 55.0,
+   "max_lag_deg": 0.81,
+   "end_error_deg": 0.09,
+   "final_deg": [
+    0.05,
+    104.1,
+    -99.45,
+    0.0,
+    45.49,
+    0.0
+   ]
+  },
+  {
+   "name": "cube_05: anfahren",
+   "n_points": 59,
+   "weg_grad": 56.5,
+   "max_lag_deg": 1.15,
+   "end_error_deg": 0.05,
+   "final_deg": [
+    -20.78,
+    95.74,
+    -72.5,
+    1.91,
+    67.02,
+    -21.27
+   ]
+  },
+  {
+   "name": "cube_05: absenken",
+   "n_points": 9,
+   "weg_grad": 8.8,
+   "max_lag_deg": 0.88,
+   "end_error_deg": 0.06,
+   "final_deg": [
+    -20.71,
+    98.2,
+    -66.11,
+    2.1,
+    58.27,
+    -21.7
+   ]
+  },
+  {
+   "name": "cube_05: anheben + zum Eimer",
+   "n_points": 67,
+   "weg_grad": 65.6,
+   "max_lag_deg": 1.26,
+   "end_error_deg": 0.06,
+   "final_deg": [
+    -0.09,
+    104.13,
+    -99.56,
+    0.0,
+    45.41,
+    0.0
+   ]
+  },
+  {
+   "name": "cube_06: anfahren",
+   "n_points": 34,
+   "weg_grad": 32.4,
+   "max_lag_deg": 1.32,
+   "end_error_deg": 0.06,
+   "final_deg": [
+    -10.64,
+    92.83,
+    -68.81,
+    1.08,
+    65.98,
+    -10.97
+   ]
+  },
+  {
+   "name": "cube_06: absenken",
+   "n_points": 9,
+   "weg_grad": 8.9,
+   "max_lag_deg": 0.36,
+   "end_error_deg": 0.18,
+   "final_deg": [
+    -10.64,
+    95.46,
+    -62.43,
+    1.17,
+    56.92,
+    -11.18
+   ]
+  },
+  {
+   "name": "cube_06: anheben + zum Eimer",
+   "n_points": 58,
+   "weg_grad": 56.8,
+   "max_lag_deg": 1.28,
+   "end_error_deg": 0.04,
+   "final_deg": [
+    0.0,
+    104.11,
+    -99.43,
+    0.0,
+    45.34,
+    0.0
+   ]
+  },
+  {
+   "name": "cube_07: anfahren",
+   "n_points": 43,
+   "weg_grad": 41.1,
+   "max_lag_deg": 0.77,
+   "end_error_deg": 0.05,
+   "final_deg": [
+    0.0,
+    91.91,
+    -67.66,
+    0.0,
+    65.77,
+    0.0
+   ]
+  },
+  {
+   "name": "cube_07: absenken",
+   "n_points": 9,
+   "weg_grad": 9.0,
+   "max_lag_deg": 0.29,
+   "end_error_deg": 0.16,
+   "final_deg": [
+    0.0,
+    94.48,
+    -61.21,
+    0.0,
+    56.59,
+    0.0
+   ]
+  },
+  {
+   "name": "cube_07: anheben + zum Eimer",
+   "n_points": 69,
+   "weg_grad": 66.8,
+   "max_lag_deg": 0.98,
+   "end_error_deg": 0.06,
+   "final_deg": [
+    0.03,
+    104.07,
+    -99.44,
+    0.0,
+    45.37,
+    0.0
+   ]
+  },
+  {
+   "name": "cube_08: anfahren",
+   "n_points": 56,
+   "weg_grad": 59.6,
+   "max_lag_deg": 0.79,
+   "end_error_deg": 0.09,
+   "final_deg": [
+    10.76,
+    92.86,
+    -68.88,
+    -1.06,
+    66.06,
+    11.06
+   ]
+  },
+  {
+   "name": "cube_08: absenken",
+   "n_points": 9,
+   "weg_grad": 8.9,
+   "max_lag_deg": 0.36,
+   "end_error_deg": 0.25,
+   "final_deg": [
+    10.71,
+    95.44,
+    -62.43,
+    -1.06,
+    56.85,
+    11.16
+   ]
+  },
+  {
+   "name": "cube_08: anheben + zum Eimer",
+   "n_points": 55,
+   "weg_grad": 54.0,
+   "max_lag_deg": 2.14,
+   "end_error_deg": 0.06,
+   "final_deg": [
+    -0.03,
+    104.11,
+    -99.54,
+    0.0,
+    45.41,
+    0.0
+   ]
+  },
+  {
+   "name": "cube_09: anfahren",
+   "n_points": 58,
+   "weg_grad": 56.0,
+   "max_lag_deg": 1.49,
+   "end_error_deg": 0.15,
+   "final_deg": [
+    20.75,
+    95.69,
+    -72.4,
+    -2.1,
+    66.9,
+    21.24
+   ]
+  },
+  {
+   "name": "cube_09: absenken",
+   "n_points": 9,
+   "weg_grad": 8.8,
+   "max_lag_deg": 0.93,
+   "end_error_deg": 0.07,
+   "final_deg": [
+    20.65,
+    98.19,
+    -66.08,
+    -2.05,
+    58.27,
+    21.64
+   ]
+  },
+  {
+   "name": "cube_09: anheben + zum Eimer",
+   "n_points": 62,
+   "weg_grad": 60.8,
+   "max_lag_deg": 1.52,
+   "end_error_deg": 0.05,
+   "final_deg": [
+    -0.02,
+    104.08,
+    -99.45,
+    0.0,
+    45.41,
+    0.0
+   ]
+  },
+  {
+   "name": "zurueck zur Ausgangspose",
+   "n_points": 76,
+   "weg_grad": 74.1,
+   "max_lag_deg": 0.82,
+   "end_error_deg": 0.03,
+   "final_deg": [
+    0.0,
+    30.01,
+    -60.03,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Zusammenfalten (Null)",
+   "goal_deg": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "max_lag_deg": 1.53,
+   "final_deg": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "gripper": [
+  {
+   "name": "Start: zu (wie Simulation)",
+   "soll_mm": 0.0,
+   "ist_mm": 0.4
+  },
+  {
+   "name": "cube_00: oeffnen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_00: greifen",
+   "soll_mm": 40.0,
+   "ist_mm": 39.8
+  },
+  {
+   "name": "cube_00: loslassen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_01: oeffnen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_01: greifen",
+   "soll_mm": 40.0,
+   "ist_mm": 39.9
+  },
+  {
+   "name": "cube_01: loslassen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_02: oeffnen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_02: greifen",
+   "soll_mm": 40.0,
+   "ist_mm": 49.7
+  },
+  {
+   "name": "cube_02: loslassen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_03: oeffnen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_03: greifen",
+   "soll_mm": 40.0,
+   "ist_mm": 39.9
+  },
+  {
+   "name": "cube_03: loslassen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_04: oeffnen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_04: greifen",
+   "soll_mm": 40.0,
+   "ist_mm": 39.9
+  },
+  {
+   "name": "cube_04: loslassen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_05: oeffnen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_05: greifen",
+   "soll_mm": 40.0,
+   "ist_mm": 49.6
+  },
+  {
+   "name": "cube_05: loslassen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_06: oeffnen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_06: greifen",
+   "soll_mm": 40.0,
+   "ist_mm": 39.9
+  },
+  {
+   "name": "cube_06: loslassen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_07: oeffnen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_07: greifen",
+   "soll_mm": 40.0,
+   "ist_mm": 39.9
+  },
+  {
+   "name": "cube_07: loslassen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_08: oeffnen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_08: greifen",
+   "soll_mm": 40.0,
+   "ist_mm": 39.9
+  },
+  {
+   "name": "cube_08: loslassen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_09: oeffnen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  },
+  {
+   "name": "cube_09: greifen",
+   "soll_mm": 40.0,
+   "ist_mm": 40.0
+  },
+  {
+   "name": "cube_09: loslassen",
+   "soll_mm": 60.0,
+   "ist_mm": 58.7
+  }
+ ],
+ "source": {
+  "time_utc": "2026-11-11T15:07:47.574686+00:00",
+  "passed": true
+ },
+ "cubes": [
+  {
+   "wuerfel": 0,
+   "status": "abgelegt (ohne Greifkontrolle)",
+   "dauer_s": 12.9
+  },
+  {
+   "wuerfel": 1,
+   "status": "abgelegt (ohne Greifkontrolle)",
+   "dauer_s": 11.2
+  },
+  {
+   "wuerfel": 2,
+   "status": "abgelegt (ohne Greifkontrolle)",
+   "dauer_s": 11.7
+  },
+  {
+   "wuerfel": 3,
+   "status": "abgelegt (ohne Greifkontrolle)",
+   "dauer_s": 11.5
+  },
+  {
+   "wuerfel": 4,
+   "status": "abgelegt (ohne Greifkontrolle)",
+   "dauer_s": 10.9
+  },
+  {
+   "wuerfel": 5,
+   "status": "abgelegt (ohne Greifkontrolle)",
+   "dauer_s": 12.7
+  },
+  {
+   "wuerfel": 6,
+   "status": "abgelegt (ohne Greifkontrolle)",
+   "dauer_s": 9.9
+  },
+  {
+   "wuerfel": 7,
+   "status": "abgelegt (ohne Greifkontrolle)",
+   "dauer_s": 11.5
+  },
+  {
+   "wuerfel": 8,
+   "status": "abgelegt (ohne Greifkontrolle)",
+   "dauer_s": 12.0
+  },
+  {
+   "wuerfel": 9,
+   "status": "abgelegt (ohne Greifkontrolle)",
+   "dauer_s": 12.2
+  }
+ ],
+ "duration_s": 130.2,
+ "motors": [
+  {
+   "gelenk": 1,
+   "max_strom_A": 0.561,
+   "max_nachlauf_grad": 1.09
+  },
+  {
+   "gelenk": 2,
+   "max_strom_A": 2.042,
+   "max_nachlauf_grad": 2.14
+  },
+  {
+   "gelenk": 3,
+   "max_strom_A": 1.468,
+   "max_nachlauf_grad": 1.53
+  },
+  {
+   "gelenk": 4,
+   "max_strom_A": 0.552,
+   "max_nachlauf_grad": 1.52
+  },
+  {
+   "gelenk": 5,
+   "max_strom_A": 1.465,
+   "max_nachlauf_grad": 1.49
+  },
+  {
+   "gelenk": 6,
+   "max_strom_A": 0.23,
+   "max_nachlauf_grad": 1.6
+  }
+ ],
+ "bus": {
+  "rx": 387476,
+  "overflow": 0
+ }
+}

@@ -1,0 +1,221 @@
+{
+ "time_utc": "2026-11-02T15:42:34.707839+00:00",
+ "args": {
+  "execute": true,
+  "cubes": 1,
+  "trajectories": "C:\\Users\\Jonas\\Desktop\\robot-piper\\ziel1_trajectories.json",
+  "vel": 10.0,
+  "speed": 30,
+  "max_tracking": 8.0,
+  "tolerance": 1.0,
+  "start_tol": 4.0,
+  "grip_time": 1.5,
+  "no_gripper": false,
+  "close_mm": 40.0,
+  "effort": 1.0,
+  "check": null,
+  "hold": 20.0,
+  "stay": false
+ },
+ "completed": true,
+ "segments": [
+  {
+   "name": "Freifahren (J2/J3)",
+   "goal_deg": [
+    0.0,
+    30,
+    -60,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "max_lag_deg": 0.39,
+   "final_deg": [
+    0.0,
+    30.02,
+    -59.98,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Ausgangspose",
+   "goal_deg": [
+    0,
+    30,
+    -60,
+    0,
+    0,
+    0
+   ],
+   "max_lag_deg": 0.02,
+   "final_deg": [
+    0.0,
+    29.96,
+    -59.98,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "cube_00: anfahren",
+   "n_points": 23,
+   "weg_grad": 65.4,
+   "max_lag_deg": 0.36,
+   "end_error_deg": 0.05,
+   "final_deg": [
+    -21.79,
+    77.8,
+    -48.34,
+    0.0,
+    65.44,
+    -21.81
+   ]
+  },
+  {
+   "name": "cube_00: absenken",
+   "n_points": 10,
+   "weg_grad": 10.2,
+   "max_lag_deg": 0.26,
+   "end_error_deg": 0.15,
+   "final_deg": [
+    -21.79,
+    81.64,
+    -41.87,
+    0.0,
+    55.06,
+    -21.81
+   ]
+  },
+  {
+   "name": "cube_00: anheben",
+   "n_points": 10,
+   "weg_grad": 11.5,
+   "max_lag_deg": 0.19,
+   "end_error_deg": 0.05,
+   "final_deg": [
+    -21.79,
+    77.54,
+    -49.13,
+    0.0,
+    66.66,
+    -21.81
+   ]
+  },
+  {
+   "name": "cube_00: zum Eimer",
+   "n_points": 27,
+   "weg_grad": 46.0,
+   "max_lag_deg": 0.9,
+   "end_error_deg": 0.06,
+   "final_deg": [
+    -56.27,
+    76.93,
+    -79.85,
+    0.0,
+    67.75,
+    0.0
+   ]
+  },
+  {
+   "name": "zurueck zur Ausgangspose",
+   "n_points": 23,
+   "weg_grad": 67.8,
+   "max_lag_deg": 0.57,
+   "end_error_deg": 0.04,
+   "final_deg": [
+    0.02,
+    30.07,
+    -59.93,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Zusammenfalten (Null)",
+   "goal_deg": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "max_lag_deg": 0.39,
+   "final_deg": [
+    0.0,
+    -0.02,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "gripper": [
+  {
+   "name": "Start: zu (wie Simulation)",
+   "soll_mm": 0.0,
+   "ist_mm": 0.0
+  },
+  {
+   "name": "cube_00: oeffnen",
+   "soll_mm": 60.0,
+   "ist_mm": 59.1
+  },
+  {
+   "name": "cube_00: greifen",
+   "soll_mm": 40.0,
+   "ist_mm": 46.9
+  },
+  {
+   "name": "cube_00: loslassen",
+   "soll_mm": 60.0,
+   "ist_mm": 59.1
+  }
+ ],
+ "source": {
+  "time_utc": "2026-11-02T15:01:45.157350+00:00",
+  "passed": true
+ },
+ "duration_s": 52.9,
+ "motors": [
+  {
+   "gelenk": 1,
+   "max_strom_A": 0.369,
+   "max_nachlauf_grad": 0.56
+  },
+  {
+   "gelenk": 2,
+   "max_strom_A": 0.946,
+   "max_nachlauf_grad": 0.19
+  },
+  {
+   "gelenk": 3,
+   "max_strom_A": 1.411,
+   "max_nachlauf_grad": 0.9
+  },
+  {
+   "gelenk": 4,
+   "max_strom_A": 0.408,
+   "max_nachlauf_grad": 0.29
+  },
+  {
+   "gelenk": 5,
+   "max_strom_A": 1.51,
+   "max_nachlauf_grad": 0.57
+  },
+  {
+   "gelenk": 6,
+   "max_strom_A": 0.225,
+   "max_nachlauf_grad": 0.34
+  }
+ ],
+ "bus": {
+  "rx": 162731,
+  "overflow": 0
+ }
+}

@@ -3,7 +3,8 @@
 **Abnahmekriterium laut Roadmap:** 10 Objekte nacheinander ohne Kollision und ohne Eingreifen entsorgt.
 **Ergebnis Simulation (28.10.2026, nach Korrektur der Greiferausrichtung):** erfüllt – 10/10 Würfel,
 0 Kollisionen, alle Griffe senkrecht und mit Backen parallel zu den Würfelflächen (< 2°), in 3 Läufen
-hintereinander, je ca. 2 Minuten (ca. 12–13 s pro Würfel bei 30 % Geschwindigkeit). Am echten Arm noch offen.
+hintereinander, je ca. 2 Minuten (ca. 12–13 s pro Würfel bei 30 % Geschwindigkeit).
+**Echter Arm (11.11.2026):** 4 Läufe à 10 Würfel vollständig gefahren, siehe [Laufberichte](../ergebnisse/m1_fester_ablauf/README.md).
 
 ## Aufbau
 

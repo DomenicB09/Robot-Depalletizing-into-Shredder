@@ -25,4 +25,4 @@ Erfolg = Greifer bleibt am Würfel stehen (statt auf 18 mm zu schließen) **und*
 - Lauf 4: Ein abgeworfener Würfel ist zurück an den Rand des Kamerabilds gesprungen (x 30 / y 41 cm) und wurde korrekt als "nicht erreichbar" erkannt. Mit dem Behälter als Ziel entfällt das.
 - Lauf 4: Nach dem letzten Würfel brach das Programm ab, bevor der Arm zurückfuhr (Programmfehler nach Umbau, behoben; der Arm hielt still).
 - Nicht getestet: Würfel enger als ca. 4 cm, Würfel außerhalb des Greifbereichs (siehe Greifbereich-Bild), andere Objektformen (Meilenstein 4).
-- Vorversuch mit langsamer Planung (45 s Wartezeit je Würfel) separat in testreihe_vorlauf/, 3 von 3 erfolgreich, nicht mitgezählt.
+- Vorversuch mit langsamer Planung (45 s Wartezeit je Würfel) separat in vorlauf/, 3 von 3 erfolgreich, nicht mitgezählt.

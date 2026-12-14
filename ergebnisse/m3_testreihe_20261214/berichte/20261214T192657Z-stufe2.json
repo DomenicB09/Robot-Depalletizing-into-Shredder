@@ -1,0 +1,90 @@
+{
+ "time_utc": "2026-12-14T19:26:24.793736+00:00",
+ "args": {
+  "execute": true,
+  "cubes": 1,
+  "farbe": null,
+  "frames": 5,
+  "vel": 10.0,
+  "speed": 30,
+  "max_tracking": 8.0,
+  "tolerance": 1.0,
+  "start_tol": 4.0,
+  "grip_time": 1.5,
+  "effort": 1.0,
+  "no_gripper": false,
+  "stay": false,
+  "testreihe": false
+ },
+ "completed": true,
+ "segments": [
+  {
+   "name": "Zwischenpose",
+   "goal_deg": [
+    0,
+    60,
+    -90,
+    0,
+    40,
+    0
+   ],
+   "max_lag_deg": 1.17,
+   "final_deg": [
+    0.0,
+    60.02,
+    -90.03,
+    0.0,
+    40.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Ausgangspose",
+   "goal_deg": [
+    0,
+    30,
+    -60,
+    0,
+    0,
+    0
+   ],
+   "max_lag_deg": 1.19,
+   "final_deg": [
+    0.0,
+    29.98,
+    -60.01,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Zusammenfalten (Null)",
+   "goal_deg": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "max_lag_deg": 1.49,
+   "final_deg": [
+    0.0,
+    0.0,
+    -0.06,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "gripper": [],
+ "wuerfel": [],
+ "uebrig": [],
+ "dauer_lauf_s": 1.5,
+ "bus": {
+  "rx": 64599,
+  "overflow": 0
+ }
+}

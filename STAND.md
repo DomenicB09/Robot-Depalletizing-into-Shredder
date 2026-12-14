@@ -22,5 +22,10 @@ Messung 14.12. (D435IF, `tools/kamera/messung_20261214_info.json`): Kamera 0,734
 
 ## Meilenstein 3, Testreihe (14.12.2026, 20 Uhr)
 - 4 Laeufe x 8 Wuerfel, 16 Grad/s: 32 von 32 gegriffen und abgelegt (95-%-Bereich 89-100 %), 27 s je Wuerfel.
-- Auswertung: `ergebnisse/stufe2_testreihe_20261214/auswertung_testreihe_20261214.md`.
+- Auswertung: `ergebnisse/m3_testreihe_20261214/auswertung_testreihe_20261214.md`.
 - Optimierung: Planung 10-20x schneller (analytische Jacobi-Matrix), nur naechster Wuerfel geplant, Bild aus der Ablagepose.
+
+## Meilenstein 4 und Repo-Stand (14.12.2026, 21 Uhr)
+- Meilensteine 1-4 zusammengefasst in `docs/MEILENSTEINE.md`, Protokolle unter `ergebnisse/m1_...`, `m3_...`, `m4_...`.
+- Bekannt: `hardware/tests/test_ziel1_hardware.py` (7 Tests) ist fuer die alte Version vom 02.11. geschrieben und schlaegt
+  gegen den Player vom 11.11. fehl (`load_plan` gibt es nicht mehr). Die uebrigen 19 Hardware-Tests laufen.

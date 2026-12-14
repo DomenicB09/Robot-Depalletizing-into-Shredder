@@ -1,0 +1,528 @@
+{
+ "time_utc": "2026-12-14T19:49:00.905101+00:00",
+ "args": {
+  "execute": true,
+  "cubes": 10,
+  "farbe": null,
+  "frames": 5,
+  "vel": 16.0,
+  "speed": 48,
+  "max_tracking": 8.0,
+  "tolerance": 1.0,
+  "start_tol": 4.0,
+  "grip_time": 0.8,
+  "effort": 2.0,
+  "no_gripper": false,
+  "stay": false,
+  "objekte": true,
+  "testreihe": true
+ },
+ "completed": true,
+ "segments": [
+  {
+   "name": "Freifahren (J2/J3)",
+   "goal_deg": [
+    0.0,
+    30,
+    -60,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "max_lag_deg": 2.42,
+   "final_deg": [
+    0.0,
+    30.04,
+    -60.02,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Ausgangspose",
+   "goal_deg": [
+    0,
+    30,
+    -60,
+    0,
+    0,
+    0
+   ],
+   "max_lag_deg": 0.04,
+   "final_deg": [
+    0.0,
+    30.04,
+    -60.02,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Zwischenpose",
+   "goal_deg": [
+    0,
+    60,
+    -90,
+    0,
+    40,
+    0
+   ],
+   "max_lag_deg": 2.36,
+   "final_deg": [
+    0.0,
+    59.99,
+    -90.0,
+    0.0,
+    40.07,
+    0.0
+   ]
+  },
+  {
+   "name": "Anfahren",
+   "n_points": 2,
+   "weg_grad": 41.0,
+   "max_lag_deg": 1.98,
+   "end_error_deg": 0.07,
+   "final_deg": [
+    13.16,
+    80.65,
+    -48.97,
+    0.0,
+    61.82,
+    -3.77
+   ]
+  },
+  {
+   "name": "Absenken",
+   "n_points": 6,
+   "weg_grad": 13.1,
+   "max_lag_deg": 0.7,
+   "end_error_deg": 0.05,
+   "final_deg": [
+    13.16,
+    86.35,
+    -41.64,
+    0.0,
+    48.7,
+    -3.72
+   ]
+  },
+  {
+   "name": "Anheben",
+   "n_points": 6,
+   "weg_grad": 13.1,
+   "max_lag_deg": 0.68,
+   "end_error_deg": 0.04,
+   "final_deg": [
+    13.16,
+    80.64,
+    -48.97,
+    0.0,
+    61.89,
+    -3.74
+   ]
+  },
+  {
+   "name": "Zurueck",
+   "n_points": 2,
+   "weg_grad": 41.0,
+   "max_lag_deg": 0.96,
+   "end_error_deg": 0.03,
+   "final_deg": [
+    0.0,
+    60.0,
+    -89.99,
+    0.0,
+    39.97,
+    0.0
+   ]
+  },
+  {
+   "name": "Ablage links",
+   "goal_deg": [
+    90,
+    60,
+    -90,
+    0,
+    40,
+    0
+   ],
+   "max_lag_deg": 2.52,
+   "final_deg": [
+    89.96,
+    60.0,
+    -89.99,
+    0.0,
+    39.97,
+    0.0
+   ]
+  },
+  {
+   "name": "Zwischenpose",
+   "goal_deg": [
+    0,
+    60,
+    -90,
+    0,
+    40,
+    0
+   ],
+   "max_lag_deg": 2.29,
+   "final_deg": [
+    0.0,
+    60.0,
+    -89.99,
+    0.0,
+    39.97,
+    0.0
+   ]
+  },
+  {
+   "name": "Anfahren",
+   "n_points": 2,
+   "weg_grad": 58.1,
+   "max_lag_deg": 0.99,
+   "end_error_deg": 0.05,
+   "final_deg": [
+    -1.52,
+    102.12,
+    -75.12,
+    9.2,
+    60.87,
+    -58.07
+   ]
+  },
+  {
+   "name": "Absenken",
+   "n_points": 6,
+   "weg_grad": 10.5,
+   "max_lag_deg": 0.79,
+   "end_error_deg": 0.07,
+   "final_deg": [
+    -1.54,
+    106.2,
+    -68.52,
+    10.58,
+    50.29,
+    -60.22
+   ]
+  },
+  {
+   "name": "Anheben",
+   "n_points": 6,
+   "weg_grad": 10.5,
+   "max_lag_deg": 1.85,
+   "end_error_deg": 0.06,
+   "final_deg": [
+    -1.54,
+    102.18,
+    -75.11,
+    9.25,
+    60.91,
+    -58.06
+   ]
+  },
+  {
+   "name": "Zurueck",
+   "n_points": 2,
+   "weg_grad": 58.1,
+   "max_lag_deg": 0.91,
+   "end_error_deg": 0.04,
+   "final_deg": [
+    0.0,
+    60.0,
+    -89.96,
+    0.0,
+    39.99,
+    0.0
+   ]
+  },
+  {
+   "name": "Ablage links",
+   "goal_deg": [
+    90,
+    60,
+    -90,
+    0,
+    40,
+    0
+   ],
+   "max_lag_deg": 2.26,
+   "final_deg": [
+    89.98,
+    60.0,
+    -89.96,
+    0.0,
+    39.99,
+    0.0
+   ]
+  },
+  {
+   "name": "Zwischenpose",
+   "goal_deg": [
+    0,
+    60,
+    -90,
+    0,
+    40,
+    0
+   ],
+   "max_lag_deg": 2.77,
+   "final_deg": [
+    0.0,
+    60.0,
+    -89.96,
+    0.0,
+    39.98,
+    0.0
+   ]
+  },
+  {
+   "name": "Anfahren",
+   "n_points": 2,
+   "weg_grad": 64.9,
+   "max_lag_deg": 1.12,
+   "end_error_deg": 0.07,
+   "final_deg": [
+    64.92,
+    107.81,
+    -83.09,
+    -6.0,
+    60.28,
+    34.17
+   ]
+  },
+  {
+   "name": "Absenken",
+   "n_points": 6,
+   "weg_grad": 10.2,
+   "max_lag_deg": 0.67,
+   "end_error_deg": 0.09,
+   "final_deg": [
+    64.92,
+    111.54,
+    -76.55,
+    -6.83,
+    50.07,
+    35.65
+   ]
+  },
+  {
+   "name": "Anheben",
+   "n_points": 6,
+   "weg_grad": 10.2,
+   "max_lag_deg": 0.7,
+   "end_error_deg": 0.13,
+   "final_deg": [
+    64.92,
+    107.84,
+    -83.13,
+    -5.96,
+    60.48,
+    34.23
+   ]
+  },
+  {
+   "name": "Zurueck",
+   "n_points": 2,
+   "weg_grad": 64.9,
+   "max_lag_deg": 1.23,
+   "end_error_deg": 0.04,
+   "final_deg": [
+    0.0,
+    60.01,
+    -89.96,
+    0.0,
+    39.98,
+    0.0
+   ]
+  },
+  {
+   "name": "Ablage links (leer)",
+   "goal_deg": [
+    90,
+    60,
+    -90,
+    0,
+    40,
+    0
+   ],
+   "max_lag_deg": 2.29,
+   "final_deg": [
+    89.97,
+    60.01,
+    -89.96,
+    0.0,
+    39.98,
+    0.0
+   ]
+  },
+  {
+   "name": "Zwischenpose",
+   "goal_deg": [
+    0,
+    60,
+    -90,
+    0,
+    40,
+    0
+   ],
+   "max_lag_deg": 2.77,
+   "final_deg": [
+    0.0,
+    60.01,
+    -89.96,
+    0.0,
+    39.98,
+    0.0
+   ]
+  },
+  {
+   "name": "Ausgangspose",
+   "goal_deg": [
+    0,
+    30,
+    -60,
+    0,
+    0,
+    0
+   ],
+   "max_lag_deg": 2.31,
+   "final_deg": [
+    0.0,
+    30.03,
+    -60.02,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "Zusammenfalten (Null)",
+   "goal_deg": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "max_lag_deg": 2.23,
+   "final_deg": [
+    0.0,
+    0.0,
+    -0.12,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "gripper": [
+  {
+   "name": "auf",
+   "soll_mm": 65.0,
+   "ist_mm": 63.9
+  },
+  {
+   "name": "zu",
+   "soll_mm": 5.0,
+   "ist_mm": 44.6
+  },
+  {
+   "name": "loslassen",
+   "soll_mm": 65.0,
+   "ist_mm": 63.9
+  },
+  {
+   "name": "auf",
+   "soll_mm": 70.0,
+   "ist_mm": 69.1
+  },
+  {
+   "name": "zu",
+   "soll_mm": 5.0,
+   "ist_mm": 56.0
+  },
+  {
+   "name": "loslassen",
+   "soll_mm": 70.0,
+   "ist_mm": 69.1
+  },
+  {
+   "name": "auf",
+   "soll_mm": 70.0,
+   "ist_mm": 69.1
+  },
+  {
+   "name": "zu",
+   "soll_mm": 5.0,
+   "ist_mm": 5.3
+  }
+ ],
+ "wuerfel": [
+  {
+   "farbe": "kompakt 47x40x16",
+   "x": 0.21238880920410155,
+   "y": 0.04969236755371094,
+   "hoehe": 0.01643704502425663,
+   "drehung_grad": -73.12612915039062,
+   "kipp_grad": 0,
+   "greifer_mm": 44.6,
+   "status": "abgelegt",
+   "dauer_s": 24.0,
+   "kamera_planung_s": 1.3,
+   "bild": "20261214_204912.jpg",
+   "kamera": "weg"
+  },
+  {
+   "farbe": "kompakt 119x64x34",
+   "x": 0.3526913146972656,
+   "y": 0.019988201141357423,
+   "hoehe": 0.03379213966383412,
+   "drehung_grad": 52.371055603027344,
+   "kipp_grad": 10,
+   "greifer_mm": 56.0,
+   "status": "abgelegt",
+   "dauer_s": 29.9,
+   "kamera_planung_s": 1.1,
+   "bild": "20261214_204936.jpg",
+   "kamera": "weg"
+  },
+  {
+   "farbe": "kompakt 96x53x31",
+   "x": 0.18313914489746094,
+   "y": 0.34610150146484375,
+   "hoehe": 0.031039440830118906,
+   "drehung_grad": 33.308876037597656,
+   "kipp_grad": 10,
+   "greifer_mm": 5.3,
+   "status": "verfehlt",
+   "dauer_s": 30.3,
+   "kamera_planung_s": 1.1,
+   "bild": "20261214_205005.jpg",
+   "kamera": "weg"
+  }
+ ],
+ "uebrig": [
+  {
+   "farbe": "kompakt 11x8x10",
+   "x": 0.23315264892578125,
+   "y": -0.3540621643066406,
+   "grund": "nicht erreichbar (auch gekippt bis 40 Grad)"
+  },
+  {
+   "farbe": "kompakt 33x23x22",
+   "x": 0.3970069580078125,
+   "y": 0.2222587890625,
+   "grund": "nicht erreichbar (auch gekippt bis 40 Grad)"
+  }
+ ],
+ "dauer_lauf_s": 91.0,
+ "bus": {
+  "rx": 311466,
+  "overflow": 0
+ }
+}
