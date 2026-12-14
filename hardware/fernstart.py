@@ -7,6 +7,8 @@ fernstart/letzter_lauf.log, Status in fernstart/status.json.
 """
 from datetime import datetime
 import json
+import queue
+import threading
 from pathlib import Path
 import subprocess
 import sys
@@ -25,7 +27,13 @@ JOBS = {
     'ziel1':     PY + ['ziel1_hardware.py', '--execute'],
     'pruef':     PY + ['ziel1_hardware.py', '--execute'],
     'kamera':    PY + ['kamera_snapshot.py'],
-    'kamera_setup': PY + ['-m', 'pip', 'install', 'pyrealsense2==2.59.2.11152', 'numpy'],
+    'kamera_live': PY + ['kamera_live.py'],
+    'kalib_probe': PY + ['kalibrierung_aufnahme.py'],
+    'kalibrierung': PY + ['kalibrierung_aufnahme.py', '--execute'],
+    'stufe2_vorschau': PY + ['stufe2.py'],
+    'stufe2_1':  PY + ['stufe2.py', '--execute', '--cubes', '1'],
+    'stufe2_alle': PY + ['stufe2.py', '--execute', '--cubes', '10'],
+    'kamera_setup': PY + ['-m', 'pip', 'install', 'pyrealsense2==2.59.2.11152', 'numpy', 'opencv-python'],
 }
 # Optionen fuer 'ziel1' und 'pruef' als JSON in der Auftragsdatei, nur diese Schluessel und Bereiche
 OPTIONS = {
@@ -103,17 +111,31 @@ def run(name, cmd):
     proc = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             stdin=subprocess.DEVNULL)
     stopped = False
+    lines = queue.Queue()
+
+    def reader():                          # eigener Thread: Stopp wirkt auch ohne neue Ausgabe
+        for line in proc.stdout:
+            lines.put(line)
+        lines.put(None)
+
+    threading.Thread(target=reader, daemon=True).start()
+    last_beat = 0.0
     with open(log_path, 'w', encoding='utf-8') as log:
         while True:
-            line = proc.stdout.readline()
-            if not line:
-                if proc.poll() is not None:
-                    break
-                continue
-            text = line.decode('utf-8', errors='replace').rstrip()
-            print(text, flush=True)
-            log.write(text + '\n')
-            log.flush()
+            try:
+                line = lines.get(timeout=0.2)
+            except queue.Empty:
+                line = b''
+            if line is None:
+                break
+            if line:
+                text = line.decode('utf-8', errors='replace').rstrip()
+                print(text, flush=True)
+                log.write(text + '\n')
+                log.flush()
+            if time.monotonic() - last_beat > 2:
+                (BOX / 'lebt.txt').write_text(datetime.now().isoformat(timespec='seconds'), encoding='utf-8')
+                last_beat = time.monotonic()
             if (BOX / 'stop.start').exists() and not stopped:
                 (BOX / 'stop.start').unlink(missing_ok=True)
                 proc.terminate()

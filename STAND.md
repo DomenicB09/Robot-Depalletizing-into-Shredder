@@ -12,3 +12,10 @@ Diese Kopie liegt absichtlich auch auf dem Roboter-PC (`robot-piper/projekt/`), 
 
 Messung 14.12. (D435IF, `tools/kamera/messung_20261214_info.json`): Kamera 0,734 m ueber dem Brett,
 1,6 Grad neben senkrecht; Brett ca. 0,81 x 0,40 m, Oberkante 23 mm ueber Roboterplatte; Wuerfel 2,5 cm.
+
+## Stufe 2 (14.12.2026, abends)
+- Einmessen Kamera <-> Roboter: 2 Durchgaenge, 23 Posen, seitlich ca. 2 mm (max. 5 mm), `kalibrierung/ergebnisse/`.
+- `hardware/stufe2.py` + `stufe2_core.py`: Wuerfel per Farbe + Tiefe finden, Lage/Drehung im Roboter-KS,
+  senkrecht oder bis 10-20 Grad gekippt greifen, links (J1 +90) fallen lassen. Jede Bahn gegen die gemessene Brettebene geprueft.
+- Erster echter Lauf: rot (senkrecht), gelb und gruen (10 Grad gekippt) gegriffen und abgelegt, 3 von 3;
+  blau bei 50 cm ausserhalb der sicheren Reichweite und korrekt uebersprungen.
